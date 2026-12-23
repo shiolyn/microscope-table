@@ -1,0 +1,25 @@
+{
+  "name": "microscope-table",
+  "version": "2.0.0-stage1",
+  "description": "A shared table for playing Microscope, solo or with friends",
+  "scripts": {
+    "build": "node build.mjs",
+    "rules": "node rules/build-rules.mjs",
+    "test": "node tests/unit.mjs && node tests/rules.local.mjs",
+    "test:rules": "npx -y firebase-tools@16 emulators:exec --only database --project demo-microscope \"node tests/rules.emulator.mjs\""
+  },
+  "dependencies": {
+    "@fontsource/barlow": "^5.3.1",
+    "@fontsource/kalam": "^5.3.1",
+    "@fontsource/playfair-display": "^5.3.1",
+    "esbuild": "^0.28.2",
+    "firebase": "^13.5.1",
+    "lucide-preact": "^1.96.0",
+    "preact": "^11.3.0"
+  },
+  "private": true,
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^6.0.0",
+    "targaryen": "^3.1.0"
+  }
+}

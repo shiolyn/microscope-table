@@ -1,0 +1,286 @@
+// Pure game logic: no DOM, no network. Everything here works on a plain state tree.
+const AB = 'abcdefghijkmnpqrstuvwxyz23456789';
+export function rid(n = 10, ab = AB) {
+  const b = crypto.getRandomValues(new Uint8Array(n));
+  return Array.from(b, x => ab[x % ab.length]).join('');
+}
+export const roomCode = () => rid(12, 'ABCDEFGHJKMNPQRSTUVWXYZ23456789').replace(/(.{4})(?=.)/g, '$1-');
+export const cleanCode = s => {
+  const m = String(s || '').toUpperCase().match(/[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}/);
+  if (m) return m[0];
+  const t = String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  return t.length === 12 ? t.replace(/(.{4})(?=.)/g, '$1-') : '';
+};
+export const d = n => {
+  const lim = Math.floor(256 / n) * n; let x;
+  do { x = crypto.getRandomValues(new Uint8Array(1))[0]; } while (x >= lim);
+  return (x % n) + 1;
+};
+export const vals = o => (o ? Object.keys(o).map(id => ({ ...o[id], id })) : []);
+export const sorted = (o, k = 'ord') => vals(o).sort((a, b) => (a[k] || 0) - (b[k] || 0) || (a.id < b.id ? -1 : 1));
+export const has = o => !!o && Object.keys(o).length > 0;
+
+// ---------- session ----------
+/** Everything that is part of play. At a shared table it can only change while a session is running (the security rules agree). */
+export const LOCKED = new Set(['bigPicture', 'phase', 'setupStep', 'firstPass', 'palette', 'focuses', 'legacies', 'legacyDrop', 'turn', 'activeScene', 'push', 'notes', 'periods', 'events', 'scenes']);
+export const touchesPlay = patch => Object.keys(patch).some(k => LOCKED.has(k.split('/')[0]));
+export const idleMs = g => (g.settings?.idleMin || 60) * 60000;
+export const sessionLive = (g, now = Date.now()) => isSolo(g) || !!(g.session?.open && g.session.lastAt > now - idleMs(g));
+
+// ---------- history ----------
+export const periodsOf = g => sorted(g.periods);
+export const eventsOf = (g, pid) => sorted(g.events).filter(e => e.period === pid);
+export const scenesOf = (g, eid) => sorted(g.scenes).filter(s => s.event === eid);
+export const typeOf = (g, id) => (g.periods?.[id] ? 'period' : g.events?.[id] ? 'event' : g.scenes?.[id] ? 'scene' : g.codex?.[id] ? 'entry' : null);
+export const cardOf = (g, id) => {
+  const t = typeOf(g, id); if (!t) return null;
+  const src = { period: g.periods, event: g.events, scene: g.scenes, entry: g.codex }[t];
+  return { ...src[id], id, type: t };
+};
+export const cardName = c => (c ? c.type === 'scene' ? c.question : c.type === 'entry' ? c.name : c.title : '') || 'Untitled';
+export const coll = { period: 'periods', event: 'events', scene: 'scenes', entry: 'codex' };
+/** ord value that lands right after `afterId` (null = first). */
+export function ordAfter(list, afterId) {
+  if (!list.length) return 100;
+  const i = afterId ? list.findIndex(x => x.id === afterId) : -1;
+  if (i < 0) return list[0].ord - 10;
+  if (i === list.length - 1) return list[i].ord + 10;
+  return (list[i].ord + list[i + 1].ord) / 2;
+}
+export const isLiveScene = s => s && ['cast', 'thoughts', 'playing'].includes(s.status);
+export const activeScene = g => (g.activeScene && g.scenes?.[g.activeScene] && isLiveScene(g.scenes[g.activeScene]) ? { ...g.scenes[g.activeScene], id: g.activeScene, type: 'scene' } : null);
+
+// ---------- text matching ----------
+export const fold = s => String(s || '').replace(/[İIı]/g, 'i').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’‘]/g, "'");
+/** needle starts a word in hay; suffixes are allowed so "Icarus'un" still finds "Icarus". */
+export function mentions(hay, needle) {
+  const n = fold(needle).trim(); if (n.length < 3) return false;
+  const h = fold(hay); let i = -1;
+  while ((i = h.indexOf(n, i + 1)) >= 0) if (i === 0 || !/[\p{L}\p{N}]/u.test(h[i - 1])) return true;
+  return false;
+}
+export const cardText = c => [c.title, c.desc, c.question, c.answer, c.setting, c.text, c.link, ...vals(c.facts).map(f => f.t), ...vals(c.chars).map(x => x.name)].filter(Boolean).join(' \n ');
+export const bannedHits = (g, text) => vals(g.palette).filter(p => p.side === 'no' && mentions(text, p.text)).map(p => p.text);
+// Codex names are matched as whole words, whatever the case. Lengths stay equal so positions can be reused.
+const lf = s => String(s || '').normalize('NFC').replace(/[İIı]/g, 'i').toLowerCase();
+const esc = s => lf(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+');
+const WB = '(?<![\\p{L}\\p{N}])', WE = '(?![\\p{L}\\p{N}])', rx = new Map();
+const wordRx = n => { let r = rx.get(n); if (!r) { r = new RegExp(WB + esc(n) + WE, 'u'); if (rx.size > 4000) rx.clear(); rx.set(n, r); } return r; };
+export const names = e => [e.name, ...String(e.aka || '').split(',')].map(s => String(s || '').trim()).filter(s => s.length > 1);
+export const namesIn = (text, e) => { const t = lf(text); return names(e).some(n => wordRx(n).test(t)); };
+const linkers = new WeakMap();
+/** Splits text into plain strings and { id, t } pieces wherever a codex name or alias appears. Longest name wins. */
+export function linkify(text, codex, self) {
+  const src = String(text || '').normalize('NFC'); if (!codex) return [src];
+  let L = linkers.get(codex);
+  if (!L) {
+    const by = new Map(); vals(codex).forEach(e => names(e).forEach(n => { const k = lf(n).replace(/\s+/g, ' '); if (!by.has(k)) by.set(k, e.id); }));
+    const all = [...by.keys()].sort((a, b) => b.length - a.length);
+    L = { by, re: all.length ? new RegExp(WB + '(?:' + all.map(esc).join('|') + ')' + WE, 'gu') : null }; linkers.set(codex, L);
+  }
+  if (!L.re) return [src];
+  const out = [], f = lf(src); let i = 0, m; L.re.lastIndex = 0;
+  while ((m = L.re.exec(f))) { const id = L.by.get(m[0].replace(/\s+/g, ' ')); if (!id || id === self) continue; if (m.index > i) out.push(src.slice(i, m.index)); out.push({ id, t: src.slice(m.index, m.index + m[0].length), at: m.index }); i = m.index + m[0].length; }
+  if (i < src.length) out.push(src.slice(i)); return out;
+}
+export function entryOnCard(e, c) {
+  if (c.links?.[e.id]) return true;
+  if (vals(c.chars).some(x => x.codex === e.id)) return true;
+  return namesIn(cardText(c), e);
+}
+/** The history is written in Turkish if it uses letters only Turkish has. Decides how capitals are made. */
+const langs = new WeakMap();
+export function contentLang(g) { let l = langs.get(g); if (!l) { l = /[ğĞşŞıİ]/.test([g.bigPicture, ...vals(g.periods).map(p => p.title), ...vals(g.events).map(e => e.title), ...vals(g.players).map(p => p.name)].join(' ')) ? 'tr' : 'en'; langs.set(g, l); } return l; }
+export const allCards = g => periodsOf(g).flatMap(p => [{ ...p, type: 'period' }, ...eventsOf(g, p.id).flatMap(e => [{ ...e, type: 'event' }, ...scenesOf(g, e.id).map(s => ({ ...s, type: 'scene' }))])]);
+export const entriesOn = (g, c) => vals(g.codex).filter(e => entryOnCard(e, c));
+export const appearances = (g, e) => allCards(g).filter(c => entryOnCard(e, c));
+
+// ---------- seats and turns ----------
+export const seats = g => sorted(g.players).filter(p => !p.left);
+export const isSolo = g => g.mode === 'solo';
+const at = (list, pid, off) => { const i = list.findIndex(p => p.id === pid); const n = list.length; return list[(((i < 0 ? 0 : i) + off) % n + n) % n]; };
+export const leftOf = (g, pid) => at(seats(g), pid, 1);
+export const rightOf = (g, pid) => at(seats(g), pid, -1);
+/** Turns inside one Focus. nest = may add two things when one sits inside the other. */
+export function sequence(g) {
+  const s = seats(g), L = g.turn?.lens;
+  if (!s.length) return [];
+  if (s.length === 1) {
+    const n = Math.max(1, g.settings?.soloTurns || 3);
+    return Array.from({ length: n }, (_, i) => ({ pid: s[0].id, nest: i === 0 || i === n - 1 }));
+  }
+  const i = Math.max(0, s.findIndex(p => p.id === L));
+  const ring = [...s.slice(i), ...s.slice(0, i)];
+  if (s.length === 2) {
+    const [a, b] = ring;
+    return g.settings?.extendTwo === false
+      ? [{ pid: a.id, nest: true }, { pid: b.id }, { pid: a.id, nest: true }]
+      : [{ pid: a.id, nest: true }, { pid: b.id }, { pid: a.id }, { pid: b.id }, { pid: a.id, nest: true }];
+  }
+  return [{ pid: ring[0].id, nest: true }, ...ring.slice(1).map(p => ({ pid: p.id })), { pid: ring[0].id, nest: true }];
+}
+export function actorId(g) {
+  if (g.phase !== 'play') return null;
+  const t = g.turn || {};
+  const lens = seats(g).some(p => p.id === t.lens) ? t.lens : leftOf(g, t.lens)?.id;
+  if (t.step === 'focus') return lens;
+  if (t.step === 'make') return sequence(g)[t.i || 0]?.pid;
+  return rightOf(g, lens)?.id;
+}
+/** Characters and thoughts go the other way round: right of the scene maker first, the maker last. */
+export function sceneOrder(g, maker) {
+  const s = seats(g), i = Math.max(0, s.findIndex(p => p.id === maker)), n = s.length;
+  return Array.from({ length: n }, (_, k) => s[((i - 1 - k) % n + n) % n]);
+}
+export const mainChar = (sc, pid) => vals(sc.chars).find(c => c.pid === pid && c.role !== 'secondary');
+export function sceneWaiting(g, sc) {
+  if (isSolo(g)) return null;
+  const o = sceneOrder(g, sc.maker);
+  if (sc.status === 'cast') return o.find(p => !mainChar(sc, p.id)) || null;
+  if (sc.status === 'thoughts') return o.find(p => mainChar(sc, p.id) && !mainChar(sc, p.id).thought) || null;
+  return null;
+}
+export const madeList = g => sorted(g.turn?.made, 'n');
+export function endTurnPatch(g) {
+  const t = g.turn;
+  if (t.step === 'make') {
+    if ((t.i || 0) + 1 < sequence(g).length) return { 'turn/i': (t.i || 0) + 1, 'turn/made': null };
+    return { 'turn/step': 'legacy', 'turn/i': 0, 'turn/made': null };
+  }
+  if (t.step === 'legacy') return { 'turn/step': 'explore', 'turn/made': null };
+  if (t.step === 'explore') return { turn: { round: (t.round || 1) + 1, lens: leftOf(g, t.lens).id, step: 'focus', i: 0 }, legacyDrop: null };
+  return { 'turn/step': 'make', 'turn/i': 0, 'turn/made': null };
+}
+/** Rule reminders for adding a card. Empty array = all clear. */
+export function warnings(g, me, kind, { parent, played, text } = {}) {
+  const w = [], who = id => g.players?.[id]?.name || 'Someone';
+  if (g.phase === 'setup') {
+    if (g.setupStep !== 3) w.push('The first pass comes after the Palette.');
+    else if (g.firstPass?.[me]) w.push('You already added your card for the first pass. Each player adds one.');
+    else if (kind === 'scene') w.push('The first pass is for Periods and Events. Scenes start with regular play.');
+  } else {
+    const a = actorId(g), t = g.turn, made = madeList(g);
+    if (a !== me) w.push(`It is ${who(a)}'s turn. Only the current player adds to the history.`);
+    else if (t.step === 'focus') w.push('Choose a Focus first, so everything this round has something to relate to.');
+    else if (t.step === 'legacy') w.push('Choose a Legacy first, then explore one.');
+    else if (t.step === 'explore') {
+      if (kind === 'period') w.push('A Legacy is explored with an Event or a dictated Scene, not a Period.');
+      if (kind === 'scene' && played) w.push('A Legacy is explored with a dictated Scene, not a played one.');
+      if (made.length) w.push('You already explored a Legacy this round.');
+    } else if (made.length) {
+      const nest = sequence(g)[t.i || 0]?.nest;
+      if (!nest) w.push('You already made one thing this turn. Only the Lens can add two.');
+      else if (made.length > 1) w.push('You already made two things this turn.');
+      else if (parent !== made[0].id) w.push('The Lens can add two things only when the second sits inside the first.');
+    }
+  }
+  for (const b of bannedHits(g, text)) w.push(`"${b}" is in the No column of the Palette.`);
+  return w;
+}
+export function paletteTurn(g) {
+  // Nobody may end up more than one item ahead of anyone else.
+  const n = {}; seats(g).forEach(p => (n[p.id] = 0));
+  vals(g.palette).forEach(p => { if (n[p.pid] != null) n[p.pid]++; });
+  return n;
+}
+
+// ---------- pushes ----------
+export function pushStage(g, p) {
+  if (!p) return null;
+  if (p.votes) return 'result';
+  const s = seats(g), props = vals(p.props);
+  if (p.votingOpen || s.every(x => p.props?.[x.id] || p.pass?.[x.id])) return props.length < 2 ? 'uncontested' : 'vote';
+  return 'proposals';
+}
+export function tally(g, p, scene) {
+  const props = vals(p.props), sum = {}; props.forEach(x => (sum[x.id] = 0));
+  Object.values(p.votes || {}).forEach(v => Object.entries(v.v || {}).forEach(([k, n]) => { if (sum[k] != null) sum[k] += n; }));
+  const top = Math.max(0, ...Object.values(sum));
+  const tied = props.filter(x => sum[x.id] === top).map(x => x.id);
+  const order = scene ? sceneOrder(g, scene.maker).map(x => x.id) : tied;
+  const winner = order.find(x => tied.includes(x)) || tied[0];
+  return { sum, winner, tie: tied.length > 1 };
+}
+export function toneLean(g, sc) {
+  const v = Object.values(sc.lean || {}), l = v.filter(x => x === 'light').length, k = v.length - l;
+  const ev = g.events?.[sc.event]?.tone;
+  if (l === k) return { tone: ev === 'light' ? 'dark' : 'light', why: v.length ? 'tie' : 'none' };
+  return { tone: l > k ? 'light' : 'dark', why: 'majority' };
+}
+
+// ---------- new game ----------
+export const PLAYER_COLORS = ['#DB6B5C', '#CF952F', '#3F8586', '#7D8B47', '#8E5F8C', '#4F6FA3'];
+export function newGame({ mode, player, uid }) {
+  const solo = mode === 'solo', pid = solo ? rid(8) : uid; // at a shared table the seat is the player, so nobody else can sit in it
+  return {
+    pid,
+    game: {
+      v: solo ? 1 : 2, mode, createdAt: Date.now(), ...(solo ? { hostUid: 'local' } : { hostUid: uid }), phase: 'setup', setupStep: 0, bigPicture: '',
+      settings: { guide: 'guide', extendTwo: true, mood: 5, soloTurns: 3, legacyCap: 3, oracle: solo, ...(solo ? {} : { idleMin: 60 }) },
+      players: { [pid]: { name: player.name, color: player.color || PLAYER_COLORS[0], ord: 1 } },
+      members: solo ? { local: { pid } } : { [uid]: { role: 'player', via: 'host', at: Date.now() } },
+      periods: { start: { ord: 0, bookend: 'start', title: '', desc: '', tone: 'light', at: Date.now() }, end: { ord: 10000, bookend: 'end', title: '', desc: '', tone: 'dark', at: Date.now() } },
+    },
+  };
+}
+
+// ---------- oracle ----------
+export const SEEDS = [
+  'Rival river cities learn to share one crown', 'A sleeping machine wakes and is mistaken for a god', 'Exiles build a homeland on the back of a drifting giant',
+  'The sea retreats, and everyone races to claim the new land', 'A single plague remakes who is allowed to rule', 'Dragons teach humans to write, then regret it',
+  'The first city on the moon outlives the nation that built it', 'An empire forgets what its great wall was meant to keep out', 'Magic is discovered, taxed, outlawed and finally mourned',
+  'Two species sharing one planet stop being able to talk to each other', 'A prophecy is passed down, with one word changed every generation', 'The last forest becomes the most powerful state on Earth',
+];
+export const DOMAINS = ['Power', 'Faith', 'Trade', 'Family', 'Knowledge', 'Nature', 'War', 'Art'];
+export const VERBS = ['betrays', 'inherits', 'uncovers', 'forbids', 'rebuilds', 'abandons', 'imitates', 'unites', 'sells', 'hides', 'forgives', 'corrupts', 'outlives', 'worships', 'steals', 'renames', 'divides', 'rescues', 'misreads', 'sacrifices'];
+export const WHO = ['a trusted servant', 'the wrong heir', 'a border town', 'an old rival', 'a secret order', 'the last witness', 'a foreign guest', 'the common crowd', 'a child nobody noticed', 'a retired hero', 'the guild that profits', 'a grieving parent', 'an exile who returned', 'the official record', 'a machine or tool', 'the youngest believer', 'a famous liar', 'a loyal enemy', 'the ones who stayed', 'someone already dead'];
+export const WHAT = ['an old promise', 'a sacred place', 'the only map', 'a dangerous truth', 'a borrowed name', 'a broken law', 'the winter stores', 'a forgotten debt', 'a perfect copy', 'a public celebration', 'the way home', 'a weapon no one can use', 'a song or symbol', 'the founding myth', 'a peace nobody wanted', 'a hidden door', 'the seat of power', 'an unlikely friendship', 'a miracle cure', 'what everyone agreed never to mention'];
+export const TWISTS = ['It happens in front of everyone.', 'Nobody learns the truth for generations.', 'It was an accident.', 'It works, but not for the reason they think.', 'The price is paid by someone else.', 'Someone tries to undo it.', 'It had all been done before.', 'It starts as a joke.', 'The victims thank them for it.', 'Only one person objects.'];
+const pick = a => a[crypto.getRandomValues(new Uint32Array(1))[0] % a.length];
+export const inspire = () => ({ domain: pick(DOMAINS), who: pick(WHO), verb: pick(VERBS), what: pick(WHAT), twist: pick(TWISTS) });
+export const STARTERS = ['Why does ___ do the one thing they swore not to?', 'What did ___ give up to get ___?', 'Does ___ keep the secret, even though it would save ___?', 'Who really gave the order to ___?', 'What does ___ find that nobody was meant to see?', 'Why does nobody stop ___?'];
+export const CATS = { characters: 'Characters', artifacts: 'Artifacts', locations: 'Locations', factions: 'Factions', lore: 'Lore' };
+// Groups are made once per category and then picked from a list.
+export const groupsOf = (g, cat) => {
+  const own = g.groupsSet?.[cat] || g.groups?.[cat] ? sorted(g.groups?.[cat]) : cat === 'characters' ? [{ id: 'main', name: 'Main', ord: 1 }, { id: 'side', name: 'Side', ord: 2 }] : [];
+  const extra = [...new Set(vals(g.codex).filter(e => e.cat === cat && e.group && !own.some(o => o.name === e.group)).map(e => e.group))];
+  return [...own, ...extra.map((name, i) => ({ id: 'x' + i, name, ord: 1000 + i }))];
+};
+export const saveGroups = (cat, list) => ({ ['groupsSet/' + cat]: true, ['groups/' + cat]: Object.fromEntries(list.map((x, i) => [/^x\d+$/.test(x.id) ? rid(6) : x.id, { name: x.name, ord: i + 1 }])) });
+/** Traits that are ready to fill in, then more that can be added with one click. */
+export const TRAITS = {
+  characters: [['Age', 'Race', 'Gender', 'Occupation', 'Home'], ['Appearance', 'Personality', 'Goal', 'Fear', 'Secret', 'Family', 'Skills', 'Status']],
+  locations: [['Population', 'Climate', 'Ruler', 'Known for', 'Status'], ['Founded', 'Language', 'Religion', 'Economy', 'Defenses', 'Dangers', 'Landmarks']],
+  artifacts: [['Type', 'Maker', 'Current owner', 'Power', 'Status'], ['Material', 'Origin', 'Cost of use', 'Appearance', 'Location', 'Weakness']],
+  factions: [['Leader', 'Members', 'Base', 'Goal', 'Enemies'], ['Allies', 'Founded', 'Symbol', 'Beliefs', 'Methods', 'Resources']],
+  lore: [['Type', 'Origin', 'Who knows it', 'Is it true?'], ['First recorded', 'Consequences', 'Forbidden to', 'Different versions']],
+};
+export const CAT_ONE = { characters: 'Character', artifacts: 'Artifact', locations: 'Location', factions: 'Faction', lore: 'Lore' };
+
+// ---------- export ----------
+const html2md = h => String(h || '').replace(/<br\s*\/?>/g, '\n').replace(/<\/?(b|strong)>/g, '**').replace(/<\/?(i|em)>/g, '*').replace(/<h2>/g, '\n\n##### ').replace(/<h3>/g, '\n\n###### ').replace(/<li>/g, '\n- ').replace(/<blockquote>/g, '\n\n> ').replace(/<hr>/g, '\n\n---\n\n').replace(/<a href="(https?:[^"]*)">(.*?)<\/a>/g, '[$2]($1)').replace(/<\/(p|h2|h3|ul|ol|blockquote)>/g, '\n\n').replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\n{3,}/g, '\n\n').trim();
+export function toMarkdown(g) {
+  const t = x => (x === 'dark' ? '●' : '○'), o = [];
+  o.push(`# ${g.bigPicture || 'Untitled history'}`, '', `Players: ${seats(g).map(p => p.name).join(', ')}`, '', '○ Light, ● Dark', '');
+  const pal = vals(g.palette);
+  if (pal.length) o.push('## Palette', '', `**Yes:** ${pal.filter(p => p.side === 'yes').map(p => p.text).join(', ') || 'none'}`, '', `**No:** ${pal.filter(p => p.side === 'no').map(p => p.text).join(', ') || 'none'}`, '');
+  o.push('## History', '');
+  for (const p of periodsOf(g)) {
+    o.push(`### ${t(p.tone)} ${p.title || 'Untitled'}${p.bookend ? ` (${p.bookend})` : ''}`, ''); if (p.desc) o.push(p.desc, '');
+    for (const e of eventsOf(g, p.id)) {
+      o.push(`- ${t(e.tone)} **${e.title}**${e.desc ? `: ${e.desc.replace(/\n+/g, ' ')}` : ''}`);
+      for (const s of scenesOf(g, e.id)) {
+        o.push(`  - ${t(s.tone)} *${s.question}*${s.setting ? ` (${s.setting.replace(/\n+/g, ' ')})` : ''}`);
+        if (s.text) o.push(`    - ${s.text.replace(/\n+/g, ' ')}`);
+        for (const l of sorted(s.log, 'at')) o.push(`    - ${l.name ? `${l.name}: ` : ''}${l.t.replace(/\n+/g, ' ')}`);
+        o.push(`    - **Answer:** ${s.answer || (s.status === 'moot' ? 'Left unanswered' : 'Still open')}`);
+      }
+    }
+    o.push('');
+  }
+  const f = sorted(g.focuses, 'at'); if (f.length) o.push('## Focuses', '', ...f.map((x, i) => `${i + 1}. ${x.text} (${g.players?.[x.by]?.name || '?'})`), '');
+  const l = vals(g.legacies); if (l.length) o.push('## Legacies', '', ...l.map(x => `- ${x.text} (${g.players?.[x.by]?.name || '?'})`), '');
+  const c = vals(g.codex);
+  if (c.length) { o.push('## Worldbuilding', ''); for (const k in CATS) { const m = c.filter(e => e.cat === k); if (!m.length) continue; o.push(`### ${CATS[k]}`, ''); for (const e of m) { o.push(`- **${e.name}**${e.role ? ` (${e.role})` : ''}${e.desc ? `: ${e.desc.replace(/\n+/g, ' ')}` : ''}`); sorted(e.traits, 'n').forEach(x => o.push(`  - ${x.k}: ${x.v}`)); if (e.body) o.push('', html2md(e.body), ''); } o.push(''); } }
+  return o.join('\n');
+}

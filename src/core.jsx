@@ -1,0 +1,138 @@
+import { createContext } from 'preact';
+import { useContext, useEffect, useLayoutEffect, useRef, useState, useReducer } from 'preact/hooks';
+import { ls } from './store.js';
+import { Dices, Moon, Sun, X } from 'lucide-preact';
+import * as M from './model.js';
+
+export const Ctx = createContext(null);
+export const useT = () => useContext(Ctx);
+export const useForce = () => useReducer(x => x + 1, 0)[1];
+
+// ---------- interface state (never synced) ----------
+export function makeUi() {
+  const subs = new Set();
+  const u = {
+    s: { view: 'canvas', level: 'chronicle', sel: null, panel: null, tool: 'select', left: innerWidth > 900, chat: false, oracle: false, dlg: null, entry: null, cat: 'all', codexForm: null, trail: [], arrow: ls.get('arrow', 'dash'), trace: '', focusOn: null, lastSeenChat: Date.now() },
+    set(p) { u.s = { ...u.s, ...p }; subs.forEach(f => f()); },
+    sub(f) { subs.add(f); return () => subs.delete(f); },
+  };
+  return u;
+}
+// ---------- toasts ----------
+let toastFn = () => {}; export const toast = (text, action) => toastFn({ id: Math.random(), text, action });
+export function Toasts() {
+  const [l, set] = useState([]);
+  toastFn = t => { set(x => [...x.slice(-2), t]); setTimeout(() => set(x => x.filter(y => y.id !== t.id)), t.action ? 5500 : 4000); };
+  return <div class="toasts" role="status">{l.map(t => <div class="toast" key={t.id}><span>{t.text}</span>{t.action && <button onClick={() => { t.action[1](); set(x => x.filter(y => y.id !== t.id)); }}>{t.action[0]}</button>}</div>)}</div>;
+}
+// ---------- confirm ----------
+let askFn = null; export const ask = o => new Promise(r => askFn({ ...o, r }));
+export function Asker() {
+  const [q, set] = useState(null); askFn = set;
+  if (!q) return null;
+  const done = v => { set(null); q.r(v); };
+  return <Modal title={q.title} onClose={() => done(false)} small>
+    {q.lines?.map(l => <p key={l}>{l}</p>)}
+    <div class="row end"><button class="btn" onClick={() => done(false)}>{q.no || 'Cancel'}</button>{q.yes && <button class={'btn ' + (q.danger ? 'danger' : 'primary')} autofocus onClick={() => done(true)}>{q.yes}</button>}</div>
+  </Modal>;
+}
+export function Modal({ title, children, onClose, small, wide }) {
+  const r = useRef();
+  useEffect(() => {
+    const prev = document.activeElement, k = e => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } };
+    (r.current.querySelector('[autofocus],input,textarea') || r.current).focus?.();
+    addEventListener('keydown', k, true); return () => { removeEventListener('keydown', k, true); prev?.focus?.(); };
+  }, []);
+  return <div class="scrim" onPointerDown={e => e.target === e.currentTarget && onClose()}>
+    <div class={'modal ' + (small ? 'small' : wide ? 'wide' : '')} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={r}>
+      <header><h2>{title}</h2><button class="icon ghost" aria-label="Close" onClick={onClose}><X /></button></header>
+      <div class="modal-body">{children}</div>
+    </div></div>;
+}
+// ---------- small pieces ----------
+export const Tone = ({ t, title }) => <i class={'tone ' + (t || 'none')} role="img" aria-label={t === 'dark' ? 'Dark' : t === 'light' ? 'Light' : 'No tone yet'} title={title} />;
+export const Avatar = ({ p, size = 32, on, ring }) => <span class={'avatar' + (ring ? ' ring' : '') + (on === false ? ' off' : '')} style={{ '--c': p?.color || '#888', width: size, height: size, fontSize: size * 0.42 }} aria-hidden="true">{(p?.name || '?').trim().slice(0, 1).toLocaleUpperCase()}</span>;
+export const Who = ({ p }) => <span class="who" style={{ '--c': p?.color || '#888' }}>{p?.name || 'Someone'}</span>;
+export const Dots = () => <span class="dots" aria-hidden="true"><i /><i /><i /></span>;
+export function Field({ label, hint, children, extra }) { return <label class="field"><span class="lab">{label}{extra}</span>{children}{hint && <small>{hint}</small>}</label>; }
+export function Text({ value, onInput, area, rows = 3, ...p }) {
+  const r = useRef();
+  useEffect(() => { const e = r.current; if (area && e) { e.style.height = 'auto'; e.style.height = Math.min(e.scrollHeight + 2, 320) + 'px'; } }, [value]);
+  return area ? <textarea ref={r} rows={rows} value={value || ''} onInput={e => onInput(e.currentTarget.value)} {...p} /> : <input ref={r} value={value || ''} onInput={e => onInput(e.currentTarget.value)} {...p} />;
+}
+/** Text that everyone can edit: keeps the local draft while focused, saves on blur or Enter. */
+export function LiveText({ value, save, area, act, live, ...p }) {
+  // The draft lives in a ref as well: leaving the field right after a keystroke must not use the text from before it.
+  const { store } = useT(); const [v, show] = useState(null), cur = useRef(null), t = useRef(), set = x => { cur.current = x; show(x); }, type = x => { set(x); if (live) { clearTimeout(t.current); t.current = setTimeout(() => save(x.trim()), 300); } };
+  const done = () => { clearTimeout(t.current); const d = cur.current; if (d != null && d.trim() !== (value || '')) save(d.trim()); set(null); if (act) store.setAct(null); };
+  return <Text area={area} value={v ?? value ?? ''} onInput={type} onFocus={() => { if (cur.current == null) set(value || ''); act && store.setAct(act); }} onBlur={done} onKeyDown={e => { if (e.key === 'Enter' && !area) e.currentTarget.blur(); }} {...p} />;
+}
+export function Seg({ value, options, onChange, label, small }) {
+  return <div class={'seg' + (small ? ' small' : '')} role="group" aria-label={label}>{options.map(([k, l, icon]) => <button key={k} aria-pressed={value === k} class={value === k ? 'on' : ''} onClick={() => onChange(k)}>{icon}{l}</button>)}</div>;
+}
+export function TonePick({ value, onChange, oracle, mood = 5, onRoll }) {
+  const [roll, set] = useState(null);
+  return <div class="tonepick">
+    <Seg label="Tone" value={value} onChange={v => { set(null); onChange(v); }} options={[['light', 'Light', <Tone t="light" />], ['dark', 'Dark', <Tone t="dark" />]]} />
+    {oracle && <button class="btn" onClick={() => { const n = M.d(10); set(n); onChange(n <= mood ? 'light' : 'dark'); onRoll?.(n); }}><Dices />Roll d10</button>}
+    {roll && <small class="rollnote">Rolled {roll}. {mood} or less is Light, so this is {roll <= mood ? 'Light' : 'Dark'}.</small>}
+  </div>;
+}
+export function Chips({ items, onRemove, cls }) { return <div class="chips">{items.map(i => <span class={'chip ' + (i.cls || cls || '')} key={i.id}>{i.icon}{i.onClick ? <button class="chip-t" onClick={i.onClick}>{i.label}</button> : i.label}{onRemove && <button class="chip-x" aria-label={'Remove ' + i.label} onClick={() => onRemove(i.id)}><X /></button>}</span>)}</div>; }
+export function AddLine({ placeholder, onAdd, button = 'Add', list, autofocus }) {
+  const el = useRef(); useLayoutEffect(() => { autofocus && el.current.focus(); }, []);
+  const [v, set] = useState(''); const go = () => { if (v.trim()) { onAdd(v.trim()); set(''); } };
+  const id = useRef('l' + M.rid(5)).current;
+  return <div class="addline"><input ref={el} value={v} list={list ? id : undefined} placeholder={placeholder} aria-label={placeholder} onInput={e => set(e.currentTarget.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); go(); } }} />{list && <datalist id={id}>{list.map(x => <option value={x} key={x} />)}</datalist>}<button class="btn" disabled={!v.trim()} onClick={go}>{button}</button></div>;
+}
+export function useTheme() {
+  const [t, set] = useState(() => ls.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+  useEffect(() => { document.documentElement.dataset.theme = t; ls.set('theme', t); document.querySelector('meta[name=theme-color]')?.setAttribute('content', t === 'dark' ? '#1A1D23' : '#F5F2EB'); }, [t]);
+  return [t, () => set(t === 'dark' ? 'light' : 'dark')];
+}
+export const ThemeIcon = ({ t }) => (t === 'dark' ? <Sun /> : <Moon />);
+
+/** Who is working on what right now. Used for the live frames on every view. */
+export function liveMap(store) {
+  const g = store.game, m = {};
+  const put = (id, p, label, kind) => { if (id && !m[id]) m[id] = { color: p?.color || 'var(--brass)', name: p?.name, label, kind }; };
+  const acts = Object.entries(store.peers).filter(([u]) => u !== store.cid).map(([, v]) => v);
+  if (store.act) acts.push({ pid: store.pid, act: store.act });
+  for (const a of acts) if (a.act?.id) put(a.act.id, g.players?.[a.pid], (a.pid === store.pid ? 'You are' : g.players?.[a.pid]?.name + ' is') + ' editing', 'edit');
+  const s = M.activeScene(g);
+  if (s) {
+    const b = { color: 'var(--glow)' };
+    put(s.id, b, 'Being played', 'scene'); put(s.event, b, 'Scene in play', 'scene');
+    M.vals(s.chars).forEach(c => c.codex && put(c.codex, b, 'On stage', 'scene'));
+  }
+  return m;
+}
+/** Placeholders for cards somebody is writing. The text itself never leaves their device. */
+export function ghosts(store) {
+  const g = store.game, o = [];
+  for (const [u, v] of Object.entries(store.peers)) if (u !== store.cid && v.act?.k === 'write' && ['period', 'event', 'scene'].includes(v.act.kind)) o.push({ ...v.act, p: { ...g.players?.[v.pid], id: v.pid } });
+  if (store.act?.k === 'write') o.push({ ...store.act, p: store.me, mine: true });
+  return o;
+}
+export const isTyping = e => /^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName) || e.target?.isContentEditable;
+export const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+export const KIND = { period: 'Period', event: 'Event', scene: 'Scene' };
+
+/** Small "are you sure" that opens right next to the button instead of covering the screen. */
+export function Sure({ label, ask: q = 'Delete?', yes = 'Yes', onYes, children, cls = '' }) {
+  const [on, set] = useState(false), r = useRef();
+  useEffect(() => { if (!on) return; const t = setTimeout(() => set(false), 6000), f = e => { if (!r.current?.contains(e.target)) set(false); }; addEventListener('pointerdown', f); r.current.querySelector('button')?.focus(); return () => { clearTimeout(t); removeEventListener('pointerdown', f); }; }, [on]);
+  return on ? <span class="sure" ref={r} role="alertdialog" aria-label={q}>{q}<button class="y" onClick={() => { set(false); onYes(); }}>{yes}</button><button onClick={() => set(false)}>No</button></span> : <button class={'icon ghost ' + cls} aria-label={label} title={label} onClick={() => set(true)}>{children}</button>;
+}
+/** Lets a floating panel be moved by its header. The place is remembered on this device. */
+export function useDrag(key) {
+  const ref = useRef(), [p, set] = useState(() => ls.get('pos:' + key)), off = innerWidth <= 900;
+  const clamp = q => { const e = ref.current, w = e?.offsetWidth || 300, hh = e?.offsetHeight || 200; return { x: Math.max(6, Math.min(innerWidth - w - 6, q.x)), y: Math.max(6, Math.min(innerHeight - Math.min(hh, innerHeight - 60) - 6, q.y)) }; };
+  useEffect(() => { const f = () => set(q => (q ? clamp(q) : q)); f(); addEventListener('resize', f); return () => removeEventListener('resize', f); }, []);
+  const down = e => {
+    if (off || e.button || e.target.closest('button')) return; const b = ref.current.getBoundingClientRect(), dx = e.clientX - b.left, dy = e.clientY - b.top; e.preventDefault(); let last;
+    const move = v => set((last = clamp({ x: v.clientX - dx, y: v.clientY - dy }))), up = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); if (last) ls.set('pos:' + key, last); };
+    addEventListener('pointermove', move); addEventListener('pointerup', up);
+  };
+  return { ref, style: p && !off ? { left: p.x, top: p.y, right: 'auto', bottom: 'auto' } : null, down, reset: () => { set(null); ls.set('pos:' + key, null); } };
+}

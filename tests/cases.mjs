@@ -1,0 +1,152 @@
+// What each person may and may not do. The same list runs against the Firebase emulator and the quick local checker.
+// NOW is replaced by "now", { ago: minutes } by a moment in the past, STAMP by a server timestamp.
+export const STAMP = { '.sv': 'timestamp' };
+export const ago = min => ({ ago: min });
+const CODE = 'ABCD-EFGH-JKLM', OLD = 'QQQQ-WWWW-EEEE';
+const people = { host: { role: 'player', via: 'host' }, cem: { role: 'player', via: CODE }, elif: { role: 'player', via: CODE }, wat: { role: 'watcher', via: CODE } };
+const base = (session, more = {}) => ({
+  rooms: { R: {
+    v: 2, mode: 'table', hostUid: 'host', invite: CODE, bigPicture: 'x', phase: 'play', settings: { idleMin: 60 }, session,
+    members: people, managers: { elif: true }, banned: { bad: 1 },
+    players: { host: { name: 'Host', ord: 1 }, cem: { name: 'Cem', ord: 2 }, elif: { name: 'Elif', ord: 3 } },
+    periods: { start: { ord: 0, title: 'a' }, p1: { ord: 5, title: 'b' } }, events: { e1: { ord: 1, period: 'p1', title: 'c' } }, scenes: { s1: { ord: 1, event: 'e1', question: 'q' } },
+    codex: { v: { name: 'Vance' }, i: { name: 'Icarus' } }, push: { id: 'P', scene: 's1' }, ...more } },
+  invites: { [CODE]: { room: 'R' } },
+  ballots: { R: { P: { cem: { v: { host: 3 } } } } }, private: { R: { cem: { n: { t: 'secret' } } } },
+  locks: { R: { i: { uid: 'cem', at: ago(0) }, v: { uid: 'cem', at: ago(2) } } },
+  history: { R: { h1: { by: 'cem', at: ago(5), what: 'x' } } }, media: { R: { m1: 'data:x' } }, users: { cem: { rooms: { R: { title: 'x' } } } },
+});
+export const open = base({ open: true, by: 'host', lastAt: ago(3) });
+export const closed = base({ open: false, by: 'host', lastAt: ago(3) });
+export const idle = base({ open: true, by: 'host', lastAt: ago(61) });
+const revealed = base({ open: true, by: 'host', lastAt: ago(3) }, { push: { id: 'P', scene: 's1', revealed: true } });
+const fresh = (uid, x = {}) => ({ v: 2, mode: 'table', hostUid: uid, invite: OLD, settings: { idleMin: 60 }, session: { open: true, by: uid, lastAt: STAMP }, members: { [uid]: { role: 'player', via: 'host' } }, players: { [uid]: { name: 'N', ord: 1 } }, ...x });
+const card = { ord: 7, title: 'new' }, ev = { ord: 7, period: 'p1', title: 'new' }, sc = { ord: 7, event: 'e1', question: 'new' }, hist = by => ({ by, at: STAMP, what: 'y' });
+
+// [description, state, who (null = signed out), 'read' | 'set' | 'update', path, value, allowed]
+export const cases = [
+  // reading
+  ['signed out: cannot read a table', open, null, 'read', 'rooms/R', , false],
+  ['nobody can list tables', open, 'host', 'read', 'rooms', , false],
+  ['nobody can list invitations', open, 'host', 'read', 'invites', , false],
+  ['stranger cannot read a table', open, 'str', 'read', 'rooms/R', , false],
+  ['blocked player cannot read a table', open, 'bad', 'read', 'rooms/R', , false],
+  ['watcher reads a table', open, 'wat', 'read', 'rooms/R', , true],
+  ['player reads while no session runs and the host is away', closed, 'cem', 'read', 'rooms/R', , true],
+  ['player reads the change list', closed, 'cem', 'read', 'history/R', , true],
+  ['stranger cannot read the change list', open, 'str', 'read', 'history/R', , false],
+  ['stranger cannot read pictures', open, 'str', 'read', 'media/R/m1', , false],
+  // coming in
+  ['the code opens the invitation', open, 'str', 'read', 'invites/' + CODE, , true],
+  ['stranger comes in with the current code', open, 'str', 'set', 'rooms/R/members/str', { role: 'watcher', via: CODE }, true],
+  ['stranger can come in while no session runs', closed, 'str', 'set', 'rooms/R/members/str', { role: 'player', via: CODE }, true],
+  ['an old code does not work', open, 'str', 'set', 'rooms/R/members/str', { role: 'watcher', via: OLD }, false],
+  ['no code does not work', open, 'str', 'set', 'rooms/R/members/str', { role: 'watcher' }, false],
+  ['blocked player cannot use the current code', open, 'bad', 'set', 'rooms/R/members/bad', { role: 'watcher', via: CODE }, false],
+  ['nobody can bring in somebody else', open, 'cem', 'set', 'rooms/R/members/str', { role: 'player', via: CODE }, false],
+  ['watcher takes a seat', open, 'wat', 'set', 'rooms/R/members/wat', { role: 'player', via: CODE }, true],
+  ['invented role is refused', open, 'wat', 'set', 'rooms/R/members/wat', { role: 'king', via: CODE }, false],
+  ['player leaves', open, 'cem', 'set', 'rooms/R/members/cem', null, true],
+  ['host cannot leave their own table', open, 'host', 'set', 'rooms/R/members/host', null, false],
+  ['watcher cannot write a player record', open, 'wat', 'set', 'rooms/R/players/wat', { name: 'W', ord: 9 }, false],
+  ['player edits their own name', closed, 'cem', 'set', 'rooms/R/players/cem', { name: 'Cemo', ord: 2 }, true],
+  ['player cannot take over another seat', open, 'cem', 'set', 'rooms/R/players/elif', { name: 'Cem', ord: 3 }, false],
+  ['a name cannot be a wall of text', open, 'cem', 'set', 'rooms/R/players/cem', { name: 'x'.repeat(30), ord: 2 }, false],
+  // cards and the session
+  ...[['periods/n', card], ['events/n', ev], ['scenes/n', sc]].flatMap(([p, v]) => [
+    [`player adds ${p} during a session`, open, 'cem', 'set', 'rooms/R/' + p, v, true],
+    [`player cannot add ${p} without a session`, closed, 'cem', 'set', 'rooms/R/' + p, v, false],
+    [`host cannot add ${p} without a session either`, closed, 'host', 'set', 'rooms/R/' + p, v, false],
+    [`player cannot add ${p} after an hour of silence`, idle, 'cem', 'set', 'rooms/R/' + p, v, false],
+    [`watcher cannot add ${p}`, open, 'wat', 'set', 'rooms/R/' + p, v, false],
+    [`stranger cannot add ${p}`, open, 'str', 'set', 'rooms/R/' + p, v, false]]),
+  ['player edits a card during a session', open, 'cem', 'update', 'rooms/R', { 'periods/p1/title': 'z', 'session/lastAt': STAMP }, true],
+  ['player cannot edit a card without a session', closed, 'cem', 'set', 'rooms/R/periods/p1/title', 'z', false],
+  ['player deletes a card during a session', open, 'cem', 'set', 'rooms/R/events/e1', null, true],
+  ['player cannot delete a card without a session', closed, 'cem', 'set', 'rooms/R/events/e1', null, false],
+  ['nobody can delete all cards in one go', open, 'host', 'set', 'rooms/R/events', null, false],
+  ...['palette/a', 'focuses/a', 'legacies/a', 'turn/i', 'bigPicture', 'notes/a', 'push/x'].flatMap(p => [[`${p} opens with the session`, open, 'cem', 'set', 'rooms/R/' + p, 'v', true], [`${p} is locked without it`, closed, 'cem', 'set', 'rooms/R/' + p, 'v', false]]),
+  ['one locked part stops a mixed change', closed, 'cem', 'update', 'rooms/R', { 'codex/n': { name: 'N' }, 'events/n': ev }, false],
+  ['host starts a session', closed, 'host', 'set', 'rooms/R/session', { open: true, by: 'host', lastAt: STAMP }, true],
+  ['trusted player starts a session', closed, 'elif', 'set', 'rooms/R/session', { open: true, by: 'elif', lastAt: STAMP }, true],
+  ['other player cannot start a session', closed, 'cem', 'set', 'rooms/R/session', { open: true, by: 'cem', lastAt: STAMP }, false],
+  ['a session cannot start in the past or future', closed, 'host', 'set', 'rooms/R/session', { open: true, by: 'host', lastAt: 99999999999999 }, false],
+  ['trusted player ends a session', open, 'elif', 'set', 'rooms/R/session/open', false, true],
+  ['other player cannot end a session', open, 'cem', 'set', 'rooms/R/session/open', false, false],
+  ['playing keeps the session awake', open, 'cem', 'set', 'rooms/R/session/lastAt', STAMP, true],
+  ['a player cannot wake a silent session', idle, 'cem', 'set', 'rooms/R/session/lastAt', STAMP, false],
+  ['a player cannot push the end far away', open, 'cem', 'set', 'rooms/R/session/lastAt', 99999999999999, false],
+  ['nobody can delete the session record', open, 'host', 'set', 'rooms/R/session', null, false],
+  // worldbuilding
+  ['player adds a page without a session', closed, 'cem', 'set', 'rooms/R/codex/n', { name: 'N' }, true],
+  ['watcher cannot add a page', open, 'wat', 'set', 'rooms/R/codex/n', { name: 'N' }, false],
+  ['holder of a page edits it', closed, 'cem', 'set', 'rooms/R/codex/i/desc', 'd', true],
+  ['nobody writes over an open page', closed, 'elif', 'set', 'rooms/R/codex/i/desc', 'd', false],
+  ['not even the host', closed, 'host', 'set', 'rooms/R/codex/i', null, false],
+  ['an abandoned page is free again', closed, 'elif', 'set', 'rooms/R/codex/v/desc', 'd', true],
+  ['player makes a group', closed, 'cem', 'set', 'rooms/R/groups/locations', { a: { name: 'Coast', ord: 1 } }, true],
+  ['player opens a free page', closed, 'elif', 'set', 'locks/R/n', { uid: 'elif', at: STAMP }, true],
+  ['player cannot take an open page', closed, 'elif', 'set', 'locks/R/i', { uid: 'elif', at: STAMP }, false],
+  ['player takes an abandoned page', closed, 'elif', 'set', 'locks/R/v', { uid: 'elif', at: STAMP }, true],
+  ['player cannot lock a page in the name of another', closed, 'elif', 'set', 'locks/R/n', { uid: 'cem', at: STAMP }, false],
+  ['a lock cannot be dated ahead', closed, 'elif', 'set', 'locks/R/n', { uid: 'elif', at: 99999999999999 }, false],
+  ['holder closes the page', closed, 'cem', 'set', 'locks/R/i', null, true],
+  // the host
+  ['host removes and blocks a player', open, 'host', 'update', 'rooms/R', { 'members/cem': null, 'managers/cem': null, 'banned/cem': STAMP, 'players/cem/left': true }, true],
+  ['host can do that without a session', closed, 'host', 'update', 'rooms/R', { 'members/cem': null, 'banned/cem': STAMP }, true],
+  ['trusted player cannot remove anyone', open, 'elif', 'set', 'rooms/R/members/cem', null, false],
+  ['blocked player cannot unblock themselves', open, 'bad', 'set', 'rooms/R/banned/bad', null, false],
+  ['player cannot block anyone', open, 'cem', 'set', 'rooms/R/banned/elif', 1, false],
+  ['host gives the right to run sessions', open, 'host', 'set', 'rooms/R/managers/cem', true, true],
+  ['watchers cannot get that right', open, 'host', 'set', 'rooms/R/managers/wat', true, false],
+  ['player cannot give it to themselves', open, 'cem', 'set', 'rooms/R/managers/cem', true, false],
+  ['player cannot become the host', open, 'cem', 'set', 'rooms/R/hostUid', 'cem', false],
+  ['host hands the table over', open, 'host', 'set', 'rooms/R/hostUid', 'elif', true],
+  ['host cannot hand it to a watcher', open, 'host', 'set', 'rooms/R/hostUid', 'wat', false],
+  ['host replaces the invitation', open, 'host', 'set', 'rooms/R/invite', OLD, true],
+  ['player cannot replace the invitation', open, 'cem', 'set', 'rooms/R/invite', OLD, false],
+  ['host withdraws the old invitation', open, 'host', 'set', 'invites/' + CODE, null, true],
+  ['player cannot withdraw it', open, 'cem', 'set', 'invites/' + CODE, null, false],
+  ['nobody can redirect an invitation', open, 'host', 'set', 'invites/' + CODE, { room: 'X' }, false],
+  ['player cannot make an invitation', open, 'cem', 'set', 'invites/' + OLD, { room: 'R' }, false],
+  ['host changes the settings', closed, 'host', 'set', 'rooms/R/settings/mood', 7, true],
+  ['player cannot change the settings', open, 'cem', 'set', 'rooms/R/settings/mood', 7, false],
+  ['the quiet time has limits', open, 'host', 'set', 'rooms/R/settings/idleMin', 99999, false],
+  ['host deletes the table', closed, 'host', 'set', 'rooms/R', null, true],
+  ['player cannot delete the table', open, 'cem', 'set', 'rooms/R', null, false],
+  ['nobody can overwrite an existing table', open, 'str', 'set', 'rooms/R', fresh('str'), false],
+  ['anyone can make a new table', open, 'str', 'set', 'rooms/N', fresh('str'), true],
+  ['but not in the name of another', open, 'str', 'set', 'rooms/N', fresh('cem'), false],
+  // votes
+  ['a vote is hidden from the others', open, 'host', 'read', 'ballots/R/P/cem', , false],
+  ['all votes are hidden before the reveal', open, 'host', 'read', 'ballots/R/P', , false],
+  ['players see their own vote', open, 'cem', 'read', 'ballots/R/P/cem', , true],
+  ['votes open together', revealed, 'host', 'read', 'ballots/R/P', , true],
+  ['player votes', open, 'elif', 'set', 'ballots/R/P/elif', { v: { host: 5 } }, true],
+  ['six fingers are too many', open, 'elif', 'set', 'ballots/R/P/elif', { v: { host: 6 } }, false],
+  ['no vote for somebody else', open, 'elif', 'set', 'ballots/R/P/host', { v: { host: 5 } }, false],
+  ['no change after the reveal', revealed, 'cem', 'set', 'ballots/R/P/cem', { v: { host: 5 } }, false],
+  ['watchers do not vote', open, 'wat', 'set', 'ballots/R/P/wat', { v: { host: 5 } }, false],
+  // change list, chat, private things, presence
+  ['player adds to the change list', closed, 'cem', 'set', 'history/R/h2', hist('cem'), true],
+  ['not in the name of another', open, 'cem', 'set', 'history/R/h2', hist('elif'), false],
+  ['not with an invented time', open, 'cem', 'set', 'history/R/h2', { by: 'cem', at: 5 }, false],
+  ['entries cannot be rewritten', open, 'cem', 'set', 'history/R/h1', hist('cem'), false],
+  ['not even by the host', open, 'host', 'set', 'history/R/h1', hist('host'), false],
+  ['players cannot delete entries', open, 'cem', 'set', 'history/R/h1', null, false],
+  ['host clears old entries', open, 'host', 'set', 'history/R/h1', null, true],
+  ['player chats without a session', closed, 'cem', 'set', 'rooms/R/chat/c', { by: 'cem', t: 'hi', at: 1 }, true],
+  ['not in the name of another ', closed, 'cem', 'set', 'rooms/R/chat/c', { by: 'elif', t: 'hi', at: 1 }, false],
+  ['watchers do not chat', open, 'wat', 'set', 'rooms/R/chat/c', { by: 'wat', t: 'hi', at: 1 }, false],
+  ['private notes stay private', open, 'host', 'read', 'private/R/cem', , false],
+  ['private notes work without a session', closed, 'cem', 'set', 'private/R/cem/n2', { t: 'x' }, true],
+  ['player shows where they are', open, 'cem', 'set', 'live/R/p/cem_dev1', { pid: 'cem' }, true],
+  ['player cannot pretend to be another', open, 'cem', 'set', 'live/R/p/elif_dev1', { pid: 'elif' }, false],
+  ['blocked player cannot show up', open, 'bad', 'set', 'live/R/p/bad_dev1', { pid: 'bad' }, false],
+  ['player adds a picture without a session', closed, 'cem', 'set', 'media/R/m2', 'data:y', true],
+  ['stranger cannot add a picture', open, 'str', 'set', 'media/R/m2', 'data:y', false],
+  ['players read their own table list', open, 'cem', 'read', 'users/cem', , true],
+  ['nobody reads the list of another', open, 'host', 'read', 'users/cem', , false],
+];
+/** Fills in times. */
+export const at = (v, now) => (v && typeof v === 'object' ? ('ago' in v ? now - v.ago * 60000 : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, at(x, now)]))) : v);
