@@ -138,7 +138,7 @@ function Line({ l, sc }) {
   const tools = mine && !ed && <span class="ltools"><button class="icon ghost" aria-label="Edit line" title="Edit" onClick={() => setEd(true)}><Pencil /></button><Sure label="Delete line" onYes={() => store.commit({ [base]: null })}><X /></Sure></span>;
   const body = ed ? <Edit t={l.t} save={t => store.commit({ [base + '/t']: t })} close={() => setEd(false)} /> : null;
   if (!act) return <div class="ll say">{(l.name || !solo) && face}{l.name && <span class="tag" style={{ '--c': p?.color }}>{l.name}{!solo && char && <small> ({p?.name})</small>}</span>}{body || <span class="lt">{txt}</span>}{tools}</div>;
-  return <div class={'ll act ' + l.kind}>{(l.name || !solo) && face}<span class="tag">{act}{solo ? char && ` - ${char}` : ` - ${p?.name || 'Someone'}`}</span>{body || <span class="lt">[{!solo && char && !M.fold(l.t).includes(first) && <b>{char}: </b>}{txt}]</span>}{tools}</div>;
+  return <div class={'ll act ' + l.kind}><span class="tag">{act}{solo ? char && ` - ${char}` : ` - ${p?.name || 'Someone'}`}</span>{body || <span class="lt">[{!solo && char && !M.fold(l.t).includes(first) && <b>{char}: </b>}{txt}]</span>}{tools}</div>;
 }
 function NoteLine({ x, sc }) {
   const { store } = useT(), g = store.game, [ed, setEd] = useState(false), base = `scenes/${sc.id}/notes/${x.id}`;
@@ -147,7 +147,7 @@ function NoteLine({ x, sc }) {
 function Log({ sc }) {
   const { store } = useT(), g = store.game, me = store.pid, solo = M.isSolo(g), [tab, setTab] = useState('log'), [t, setT] = useState(''), [how, setHow] = useState('say'), mine = M.vals(sc.chars).filter(c => c.pid === me), [as, setAs] = useState(''), box = useRef(), nb = useRef(), wb = useRef();
   const log = M.sorted(sc.log, 'at'), notes = M.sorted(sc.notes, 'at'), live = sc.status === 'playing', ch = mine.find(c => c.id === as) || mine[0], [n, setN] = useState(''), [late, setLate] = useState(false), may = live || (store.runs || M.vals(sc.chars).some(c => c.pid === me)), write = live || late;
-  useEffect(() => { box.current && (box.current.scrollTop = 1e6); }, [log.length, notes.length, tab]);
+  useEffect(() => { if (!box.current) return; box.current.scrollTop = 1e6; const st = live && log.length && box.current.closest('.stage-main'); if (st) st.scrollTop = 1e6; }, [log.length, notes.length, tab]); // the newest line stays in sight, also on a low screen
   const send = async () => { if (!t.trim()) return; const w = M.bannedHits(g, t).map(b => `"${b}" is in the No column of the Palette.`); if (!(await passes(g, w))) return; store.commit({ [`scenes/${sc.id}/log/${M.rid()}`]: { at: Date.now(), kind: how, t: t.trim(), by: me, name: ch?.name || (solo ? null : store.me.name) } }); setT(''); store.setAct(null); };
   const wrap = c => { const e = nb.current, a = e.selectionStart, b = e.selectionEnd; setN(n.slice(0, a) + c + n.slice(a, b) + c + n.slice(b)); e.focus(); };
   const addN = () => { if (n.trim()) { store.commit({ [`scenes/${sc.id}/notes/${M.rid()}`]: { at: Date.now(), t: n.trim(), by: me } }); setN(''); } };

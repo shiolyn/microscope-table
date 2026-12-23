@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { Plus, Pin, Lock, Trash2, Map as MapIcon, Minus, ChevronUp, ChevronDown, Maximize, Eye, ArrowLeftRight, Spline } from 'lucide-preact';
+import { Plus, Pin, Lock, Trash2, Map as MapIcon, Minus, ChevronUp, ChevronDown, Maximize, Eye, ArrowLeftRight, Spline, RotateCw } from 'lucide-preact';
 import * as M from './model.js';
 import { useT, Tone, Dots, Who, Seg, liveMap, ghosts, picks, Picks, isTyping, KIND, toast, useForce, plural } from './core.jsx';
 import { ls } from './store.js';
@@ -111,18 +111,19 @@ export function Canvas() {
   const drop = (id, n) => { n.private && store.kind === 'cloud' ? store.setPrivateNote(id, null) : store.commit({ ['notes/' + id]: null }); setSelNote(null); };
   const notes = { ...(g.notes || {}), ...(store.kind === 'cloud' ? store.mine : {}) };
 
-  const mineL = useRef(null), laserTick = useRef(null), shine = p => { const x = Math.round(p.x), y = Math.round(p.y); mineL.current = { m: S.laser, x, y }; laserTick.current?.(); store.laser({ m: S.laser, x, y }); };
+  const tap = useRef(0), mineL = useRef(null), laserTick = useRef(null), shine = p => { const x = Math.round(p.x), y = Math.round(p.y); mineL.current = { m: S.laser, x, y }; laserTick.current?.(); store.laser({ m: S.laser, x, y }); };
   const down = e => {
     if (e.target.closest('[data-ui]')) return; const p = pos(e);
     pts.current.set(e.pointerId, p); if (['pen', 'arrow'].includes(S.tool) && e.button === 0) vp.current.setPointerCapture?.(e.pointerId);
     if (pts.current.size === 2) { const [a, b] = [...pts.current.values()]; if (drag.current?.m === 'laser') { mineL.current = null; store.laser(null); } drag.current = { m: 'pinch', d: Math.hypot(a.sx - b.sx, a.sy - b.sy), k: cam.current.k, cx: (a.sx + b.sx) / 2, cy: (a.sy + b.sy) / 2 }; setCur(null); return; }
     const ah = e.target.dataset?.ah; if (ah && selNote && notes[selNote] && mayTouch(notes[selNote])) { vp.current.setPointerCapture?.(e.pointerId); drag.current = { m: 'ah', h: ah, id: selNote, n: notes[selNote] }; return; }
+    const rot = e.target.closest('[data-rot]'); if (rot && selNote && mayTouch(notes[selNote])) { e.preventDefault(); vp.current.setPointerCapture?.(e.pointerId); const b = rot.closest('.note-c').getBoundingClientRect(), v = vp.current.getBoundingClientRect(), cx = b.left + b.width / 2 - v.left, cy = b.top + b.height / 2 - v.top; drag.current = { m: 'rot', id: selNote, n: notes[selNote], cx, cy, a: Math.atan2(p.sy - cy, p.sx - cx) }; return; }
     const tool = e.button === 1 || e.button === 2 ? 'pan' : S.tool, noteEl = e.target.closest('[data-note]');
     if (tool === 'select' && noteEl && !isTyping(e)) { const id = noteEl.dataset.note, n = notes[id]; if (!mayTouch(n)) { drag.current = { m: 'pan', p, x: cam.current.x, y: cam.current.y, moved: false, bg: true, locked: n }; return; } setSelNote(id); drag.current = { m: 'note', id, n, p }; return; }
     if (tool === 'laser') { drag.current = { m: 'laser' }; vp.current.setPointerCapture?.(e.pointerId); shine(p); return; }
     if (tool === 'pen') { drag.current = { m: 'pen', pts: [[p.x, p.y]] }; setCur({ pen: [[p.x, p.y]] }); return; }
     if (tool === 'arrow') { drag.current = { m: 'arrow', from: p, to: p }; return; }
-    if (tool === 'sticky' || tool === 'text') { const id = M.rid(); drag.current = { m: 'place', id }; save(id, { type: tool, ...anchorOf(L, p.x, p.y), t: '', by: store.pid, at: Date.now(), color: tool === 'sticky' ? 0 : null, private: tool === 'sticky' && store.kind === 'cloud' ? true : null }); setSelNote(id); ui.set({ tool: 'select' }); e.preventDefault(); return; }
+    if (tool === 'sticky' || tool === 'text') { const id = M.rid(); drag.current = { m: 'place', id }; save(id, { type: tool, ...anchorOf(L, p.x, p.y), t: '', by: store.pid, at: Date.now(), color: tool === 'sticky' ? 0 : null, rot: tool === 'sticky' ? [-4, -3, -2, 2, 3, 4][Math.floor(Math.random() * 6)] : null, private: tool === 'sticky' && store.kind === 'cloud' ? true : null }); setSelNote(id); ui.set({ tool: 'select' }); e.preventDefault(); return; }
     drag.current = { m: 'pan', p, x: cam.current.x, y: cam.current.y, moved: false, bg: !e.target.closest('.card,[data-note]') };
   };
   const move = e => {
@@ -134,6 +135,7 @@ export function Canvas() {
     if (q.m === 'pen') { const l = q.pts.at(-1); if (Math.hypot(p.x - l[0], p.y - l[1]) > 3 / cam.current.k) { q.pts.push([p.x, p.y]); setCur({ pen: [...q.pts] }); } }
     if (q.m === 'arrow') { q.to = p; setCur({ arrow: [q.from, p] }); }
     if (q.m === 'ah') { q.out = bendTo(L, q.n, q.h, p); setCur({ over: q.id, n: q.out }); }
+    if (q.m === 'rot') { let a = (q.n.rot || 0) + ((Math.atan2(p.sy - q.cy, p.sx - q.cx) - q.a) * 180) / Math.PI; a = ((a + 540) % 360) - 180; a = Math.max(-45, Math.min(45, a)); q.rot = Math.abs(a) < 1.5 ? 0 : Math.round(a); setCur({ tilt: q.id, rot: q.rot }); }
     if (q.m === 'note') { const dx = p.x - q.p.x, dy = p.y - q.p.y; if (Math.hypot(dx, dy) * cam.current.k > 4) { q.d = [dx, dy]; setCur({ move: q.id, d: q.d }); } }
   };
   const up = e => {
@@ -145,6 +147,8 @@ export function Canvas() {
     if (q.m === 'pen' && q.pts.length > 2) { const [x0, y0] = q.pts[0], a = anchorOf(L, x0, y0); let s = q.pts; if (s.length > 160) { const f = s.length / 160; s = Array.from({ length: 160 }, (_, i) => q.pts[Math.floor(i * f)]); } save(M.rid(), { type: 'pen', ...a, path: s.map(([x, y]) => `${Math.round(x - x0)},${Math.round(y - y0)}`).join(' '), by: store.pid, at: Date.now() }); }
     if (q.m === 'arrow' && Math.hypot(q.to.x - q.from.x, q.to.y - q.from.y) > 14) { q.id = M.rid(); save(q.id, { type: 'arrow', ...anchorOf(L, q.from.x, q.from.y), end: anchorOf(L, q.to.x, q.to.y), line: S.arrow, by: store.pid, at: Date.now() }); ui.set({ tool: 'select' }); setSelNote(q.id); }
     if (q.m === 'ah' && q.out) { const { id, ...x } = q.out; save(q.id, x); }
+    if (q.m === 'rot' && q.rot == null) { const t = Date.now(); if (t - (tap.current || 0) < 450 && q.n.rot) { const { id, ...x } = q.n; save(q.id, { ...x, rot: 0 }); } tap.current = t; }
+    if (q.m === 'rot' && q.rot != null && q.rot !== (q.n.rot || 0)) { const { id, ...x } = q.n; save(q.id, { ...x, rot: q.rot }); }
     if (q.m === 'note' && q.d) { const r = resolve(L, q.n), n = { ...q.n, a: null, ...anchorOf(L, r.x + q.d[0], r.y + q.d[1]) }; delete n.id; if (n.end) { const z = resolve(L, n.end); if (z) n.end = anchorOf(L, z.x + q.d[0], z.y + q.d[1]); } save(q.id, n); }
   };
   useEffect(() => {
@@ -180,7 +184,7 @@ export function Canvas() {
           if (n.type === 'arrow') { let z = resolve(L, n.end); if (!z) return null; if (cur?.move === n.id) z = { x: z.x + cur.d[0], y: z.y + cur.d[1] }; return <Arrow key={n.id} id={n.id} n={n} a={r} b={z} on={selNote === n.id} c={col(n.by)} />; } return null; })}
         {cur?.pen && <polyline style={{ '--c': store.me?.color }} points={cur.pen.map(p => p.join(',')).join(' ')} />}{cur?.arrow && <Arrow n={{ line: S.arrow }} a={cur.arrow[0]} b={cur.arrow[1]} c={store.me?.color} />}
       </svg>
-      {noteList.filter(n => n.type === 'sticky' || n.type === 'text').map(n => { let r = resolve(L, n); if (!r) return null; if (cur?.move === n.id) r = { x: r.x + cur.d[0], y: r.y + cur.d[1] }; return <Note key={n.id} n={n} r={r} on={selNote === n.id && mayTouch(n)} save={x => save(n.id, x)} drop={() => { drop(n.id, n); toast('Note deleted.', n.private ? null : ['Undo', () => store.undo()]); }} share={t => { const { id, ...x } = { ...n, t }; if (n.private) { store.commit({ ['notes/' + id]: { ...x, private: null } }).then(ok => ok !== false && store.setPrivateNote(id, null)); } else { store.commit({ ['notes/' + id]: null }); store.setPrivateNote(id, { ...x, private: true }); } }} />; })}
+      {noteList.filter(n => n.type === 'sticky' || n.type === 'text').map(n => { let r = resolve(L, n); if (!r) return null; if (cur?.move === n.id) r = { x: r.x + cur.d[0], y: r.y + cur.d[1] }; return <Note key={n.id} n={n} r={r} rot={cur?.tilt === n.id ? cur.rot : n.rot || 0} on={selNote === n.id && mayTouch(n)} save={x => save(n.id, x)} drop={() => { drop(n.id, n); toast('Note deleted.', n.private ? null : ['Undo', () => store.undo()]); }} share={t => { const { id, ...x } = { ...n, t }; if (n.private) { store.commit({ ['notes/' + id]: { ...x, private: null } }).then(ok => ok !== false && store.setPrivateNote(id, null)); } else { store.commit({ ['notes/' + id]: null }); store.setPrivateNote(id, { ...x, private: true }); } }} />; })}
       {selNote && notes[selNote] && mayTouch(notes[selNote]) && !cur && ['pen', 'arrow'].includes(notes[selNote].type) && (() => { const { id, ...n } = notes[selNote], r = resolve(L, n), z = n.end && resolve(L, n.end); if (!r) return null; if (n.type === 'pen') return <button data-ui class="icon note-del" style={{ left: r.x, top: r.y - 34 }} aria-label="Delete drawing" onClick={() => drop(selNote, n)}><Trash2 /></button>;
         if (!z) return null; const c = ctrl(n, r, z), top = Math.min(r.y, z.y, (r.y + 2 * c.y + z.y) / 4), up = x => save(selNote, { ...n, ...x });
         return <div class="panel arrowbar" data-ui style={{ left: (r.x + z.x) / 2, top: top - 14 }}><Seg small label="Arrow line" value={n.line || 'dash'} onChange={v => up({ line: v })} options={[['solid', <i class="ln" title="Solid" />], ['dash', <i class="ln d" title="Dashed" />]]} /><button class="btn mini" title="Swap start and end" onClick={() => { const e = n.end, back = bend(n, r, z); save(selNote, { ...n, a: null, ...e, end: { a: n.a || null, x: n.x, y: n.y, ax: n.ax, ay: n.ay }, cx: -back.cx, cy: -back.cy }); }}><ArrowLeftRight />Reverse</button><button class="btn mini" onClick={() => up({ cx: 0, cy: 0 })} disabled={n.cx === 0 && n.cy === 0}><Spline />Straighten</button><button class="icon ghost danger" aria-label="Delete arrow" onClick={() => { drop(selNote, n); toast('Arrow deleted.', ['Undo', () => store.undo()]); }}><Trash2 /></button></div>; })()}
@@ -206,14 +210,15 @@ function Arrow({ id, n, a, b, c, on }) {
   const k = ctrl(n, a, b), ang = Math.atan2(b.y - k.y, b.x - k.x), p = o => `${b.x - 11 * Math.cos(ang + o)} ${b.y - 11 * Math.sin(ang + o)}`, dd = `M${a.x} ${a.y}Q${k.x} ${k.y} ${b.x} ${b.y}`, H = (h, x, y) => <circle data-ah={h} class={'ah ' + h} cx={x} cy={y} r="7" />;
   return <g data-note={id} class={'arrow' + (on ? ' on' : '')} style={{ '--c': c }}><path class="hit" d={dd} /><path class={n.line === 'solid' ? '' : 'dash'} d={dd} /><path d={`M${p(0.45)}L${b.x} ${b.y}L${p(-0.45)}`} />{on && <>{H('start', a.x, a.y)}{H('mid', (a.x + 2 * k.x + b.x) / 4, (a.y + 2 * k.y + b.y) / 4)}{H('end', b.x, b.y)}</>}</g>;
 }
-function Note({ n, r, on, save, drop, share }) {
+function Note({ n, r, rot, on, save, drop, share }) {
   const { store } = useT(), g = store.game, [v, set] = useState(null), ta = useRef(); const txt = v ?? n.t ?? '';
   const done = () => { if (v != null && v !== n.t) { const { id, ...x } = n; if (!v.trim() && !n.t) drop(); else save({ ...x, t: v }); } set(null); };
   useLayoutEffect(() => { if (on && !n.t && n.by === store.pid) ta.current?.focus({ preventScroll: true }); }, []);
   useEffect(() => { const e = ta.current; if (e) { e.style.height = 'auto'; e.style.height = e.scrollHeight + 'px'; } }, [txt, on]);
   return <div data-note={n.id} class={`note-c ${n.type}${on ? ' on' : ''}`} style={{ left: r.x, top: r.y, '--n': STICKY[n.color || 0], '--c': g.players?.[n.by]?.color }}>
-    {n.type === 'sticky' && <span class="note-top"><span class="note-by" title={g.players?.[n.by]?.name}>{n.private ? <><Lock />Only you</> : <Pin />}</span></span>}
+    <div class="sheet" style={n.type === 'sticky' && rot ? { transform: `rotate(${rot}deg)` } : null}>{n.type === 'sticky' && <span class="note-top"><span class="note-by" title={g.players?.[n.by]?.name}>{n.private ? <><Lock />Only you</> : <Pin />}</span></span>}
     {on || !txt ? <textarea ref={ta} data-ui rows={1} value={txt} placeholder={n.type === 'sticky' ? 'Write a note' : 'Text'} onInput={e => set(e.currentTarget.value)} onBlur={done} aria-label="Note" /> : <p>{txt}</p>}
+      {on && n.type === 'sticky' && <button class="tilt" data-rot title="Drag to tilt, double-click to straighten" aria-label="Tilt the note" onKeyDown={e => { const d = { ArrowLeft: -2, ArrowRight: 2 }[e.key]; if (d) { e.preventDefault(); const { id, ...x } = n; save({ ...x, t: txt, rot: Math.max(-45, Math.min(45, rot + d)) }); } }}><RotateCw /></button>}</div>
     {on && <div class="note-bar panel" data-ui onPointerDown={e => e.preventDefault()}>{n.type === 'sticky' && STICKY.map((c, i) => <button key={c} class="sw" style={{ background: c }} aria-label={'Colour ' + (i + 1)} onClick={() => { const { id, ...x } = n; save({ ...x, t: txt, color: i }); }} />)}{n.type === 'sticky' && store.kind === 'cloud' && <button class="btn mini" onClick={() => { set(null); share(txt); }}>{n.private ? <><Eye />Show the table</> : <><Lock />Only me</>}</button>}<button class="icon ghost danger" aria-label="Delete note" onClick={drop}><Trash2 /></button></div>}
   </div>;
 }

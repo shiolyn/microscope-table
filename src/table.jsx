@@ -20,9 +20,10 @@ function Header({ theme, flip }) {
   const unseen = M.activeScene(g) && S.level !== 'stage';
   const go = v => ui.set({ view: v, ...(v !== 'canvas' ? { level: S.level === 'stage' ? 'chronicle' : S.level } : {}) });
   return <>
+    <div class="panel topbar" aria-hidden="true" />
     <button class="panel brand" onClick={leave} title="Back to all histories"><Microscope /><span><b>MICROSCOPE</b><small>A Fractal Role-Playing Game of Epic Histories</small></span></button>
     <div class="top-mid">
-      <div class="panel bigpic"><span class="lab">Big picture</span>{store.canPlay && g.phase === 'play' ? <LiveText value={g.bigPicture} aria-label="Big picture" save={v => v && store.commit({ bigPicture: v })} /> : <b>{g.bigPicture || 'Not decided yet'}</b>}</div>
+      <div class="panel bigpic"><i class="orn" aria-hidden="true" /><div class="bp">{store.canPlay && g.phase === 'play' ? <LiveText value={g.bigPicture} aria-label="Big picture" save={v => v && store.commit({ bigPicture: v })} /> : <b>{g.bigPicture || 'Not decided yet'}</b>}<span class="lab">Big picture</span></div><i class="orn r" aria-hidden="true" /></div>
       <nav class="tabs">
         {S.view === 'canvas' && <Seg label="Zoom level" value={S.level} onChange={l => ui.set({ level: l, stageId: l === 'stage' ? M.activeScene(g)?.id || (M.cardOf(g, S.sel)?.type === 'scene' ? S.sel : null) : null })} options={[['eras', 'Eras'], ['chronicle', 'Chronicle'], ['stage', <>Stage{unseen && <i class="pip" title="A Scene is in play" />}</>]]} />}
         <Seg label="View" value={S.view} onChange={go} options={[['canvas', 'Canvas'], ['timeline', 'Timeline'], ['codex', <><span class="lg">Worldbuilding</span><span class="sm" aria-label="Worldbuilding">World</span></>]]} />
@@ -38,7 +39,7 @@ function Left() {
   const { store, ui } = useT(), g = store.game, S = ui.s, f = g.focuses?.[g.turn?.focus], round = g.turn?.round, past = M.sorted(g.focuses, 'at').filter(x => x.id !== g.turn?.focus).reverse(), [add, setAdd] = useState(false), pal = M.vals(g.palette);
   const legs = M.sorted(g.legacies, 'at'), fr = useRef(), pr = useRef();
   useLayoutEffect(() => { // centred on the screen, but never over the Focus card or the toolbar
-    const f = () => { const el = pr.current, wide = innerWidth > 900; if (!el) return; if (!wide) { el.style.top = el.style.maxHeight = ''; return; } const top = 92 + fr.current.offsetHeight + 14, room = innerHeight - top - 104; el.style.maxHeight = room + 'px'; const h = Math.min(el.scrollHeight + 2, room); el.style.top = Math.max(top, Math.min((innerHeight - h) / 2, innerHeight - 104 - h)) + 'px'; };
+    const f = () => { const el = pr.current, wide = innerWidth > 900; if (!el) return; if (!wide) { el.style.top = el.style.maxHeight = ''; return; } const top = 94 + fr.current.offsetHeight + 14, room = innerHeight - top - 104; el.style.maxHeight = room + 'px'; const h = Math.min(el.scrollHeight + 2, room); el.style.top = Math.max(top, Math.min((innerHeight - h) / 2, innerHeight - 104 - h)) + 'px'; };
     f(); const o = new ResizeObserver(f); o.observe(fr.current); [...(pr.current?.children || [])].forEach(c => o.observe(c)); addEventListener('resize', f); return () => { o.disconnect(); removeEventListener('resize', f); };
   });
   const side = k => <Chips cls={k} items={pal.filter(p => p.side === k).map(p => ({ id: p.id, label: p.text }))} onRemove={add ? id => store.commit({ ['palette/' + id]: null }) : null} />;

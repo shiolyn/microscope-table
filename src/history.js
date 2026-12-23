@@ -4,7 +4,7 @@ import { isLiveScene, vals } from './model.js';
 
 const TYPE = { periods: 'period', events: 'event', scenes: 'scene', codex: 'entry', palette: 'palette', focuses: 'focus', legacies: 'legacy', notes: 'note' };
 // Parts that change all the time while playing. The Scene itself keeps them, so the list stays readable.
-const SKIP = { scenes: ['log', 'lean', 'notes', 'facts', 'chars', 'status', 'required', 'banned', 'at', 'by'], notes: ['a', 'x', 'y', 'ax', 'ay', 'end', 'cx', 'cy', 'at', 'private', 'color', 'line'] };
+const SKIP = { scenes: ['log', 'lean', 'notes', 'facts', 'chars', 'status', 'required', 'banned', 'at', 'by'], notes: ['a', 'x', 'y', 'ax', 'ay', 'end', 'cx', 'cy', 'at', 'private', 'color', 'line', 'rot'] };
 const BIG = new Set(['body', 'cover', 'media']);
 export const clip = (s, n) => { s = String(s ?? '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
 const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
