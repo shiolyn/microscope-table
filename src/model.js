@@ -151,6 +151,14 @@ export function endTurnPatch(g) {
   if (t.step === 'explore') return { turn: { round: (t.round || 1) + 1, lens: leftOf(g, t.lens).id, step: 'focus', i: 0 }, legacyDrop: null };
   return { 'turn/step': 'make', 'turn/i': 0, 'turn/made': null };
 }
+/** Passing a turn. Without a Focus nothing can be made, so passing that step hands the Lens on. */
+export const skipPatch = g => (g.turn?.step === 'focus' ? { 'turn/lens': leftOf(g, g.turn.lens).id } : endTurnPatch(g));
+export const canSkip = g => g.phase === 'play' && !activeScene(g) && (g.turn?.step !== 'focus' || seats(g).length > 1);
+/** May this player change a drawing, arrow, text or note of somebody else? Its maker decides. The rules check the same. */
+export function mayTouchNote(g, pid, n) {
+  if (!pid || !n.by || n.by === pid) return !!pid; const p = g.players?.[n.by];
+  return !p?.share || p.share === 'all' || (p.share === 'some' && !!p.allow?.[pid]);
+}
 /** Rule reminders for adding a card. Empty array = all clear. */
 export function warnings(g, me, kind, { parent, played, text } = {}) {
   const w = [], who = id => g.players?.[id]?.name || 'Someone';

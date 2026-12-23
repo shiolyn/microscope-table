@@ -21,6 +21,7 @@ export const closed = base({ open: false, by: 'host', lastAt: ago(3) });
 export const idle = base({ open: true, by: 'host', lastAt: ago(61) });
 const revealed = base({ open: true, by: 'host', lastAt: ago(3) }, { push: { id: 'P', scene: 's1', revealed: true } });
 const fresh = (uid, x = {}) => ({ v: 2, mode: 'table', hostUid: uid, invite: OLD, settings: { idleMin: 60 }, session: { open: true, by: uid, lastAt: STAMP }, members: { [uid]: { role: 'player', via: 'host' } }, players: { [uid]: { name: 'N', ord: 1 } }, ...x });
+const shared = (share, allow, session = { open: true, by: 'host', lastAt: ago(3) }) => { const s = base(session, { notes: { n1: { by: 'cem', type: 'text', t: 'a' }, h1: { by: 'host', type: 'pen' } } }); s.rooms.R.players = { ...s.rooms.R.players, kaan: { name: 'Kaan', ord: 4 }, cem: { name: 'Cem', ord: 2, ...(share && { share }), ...(allow && { allow }) } }; s.rooms.R.members = { ...people, kaan: { role: 'player', via: CODE } }; return s; }, note = by => ({ by, type: 'text', t: 'b' });
 const card = { ord: 7, title: 'new' }, ev = { ord: 7, period: 'p1', title: 'new' }, sc = { ord: 7, event: 'e1', question: 'new' }, hist = (by, x) => ({ by, at: STAMP, i: '[]', ...x }), det = by => ({ by, at: STAMP, p: '{}' }), was = { by: 'p1', at: ago(9000), i: '[]', old: true };
 
 // [description, state, who (null = signed out), 'read' | 'set' | 'update', path, value, allowed]
@@ -77,6 +78,25 @@ export const cases = [
   ['a player cannot wake a silent session', idle, 'cem', 'set', 'rooms/R/session/lastAt', STAMP, false],
   ['a player cannot push the end far away', open, 'cem', 'set', 'rooms/R/session/lastAt', 99999999999999, false],
   ['nobody can delete the session record', open, 'host', 'set', 'rooms/R/session', null, false],
+  // drawings and notes
+  ['without a choice everybody may change a note', shared(), 'kaan', 'set', 'rooms/R/notes/n1', note('cem'), true],
+  ['nobody means nobody', shared('none'), 'kaan', 'set', 'rooms/R/notes/n1', note('cem'), false],
+  ['nor delete it', shared('none'), 'kaan', 'set', 'rooms/R/notes/n1', null, false],
+  ['its maker still can', shared('none'), 'cem', 'set', 'rooms/R/notes/n1', null, true],
+  ['admins always can', shared('none'), 'elif', 'set', 'rooms/R/notes/n1', note('cem'), true],
+  ['so can the host', shared('none'), 'host', 'set', 'rooms/R/notes/n1', null, true],
+  ['but not without a session', shared('none', null, { open: false, by: 'host', lastAt: ago(3) }), 'host', 'set', 'rooms/R/notes/n1', null, false],
+  ['a chosen player can', shared('some', { kaan: true }), 'kaan', 'set', 'rooms/R/notes/n1', note('cem'), true],
+  ['the others cannot', shared('some', { elif: true }), 'kaan', 'set', 'rooms/R/notes/n1', note('cem'), false],
+  ['nobody becomes the maker of an old note', shared(), 'kaan', 'set', 'rooms/R/notes/n1', note('kaan'), false],
+  ['a new note is always possible', shared('none'), 'kaan', 'set', 'rooms/R/notes/x', note('kaan'), true],
+  ['but not in the name of somebody who keeps theirs', shared('none'), 'kaan', 'set', 'rooms/R/notes/x', note('cem'), false],
+  ['only the player sets who may', shared('none'), 'kaan', 'set', 'rooms/R/players/cem/share', 'all', false],
+  ['watchers never', shared(), 'wat', 'set', 'rooms/R/notes/n1', note('cem'), false],
+  ['host allows passing turns', closed, 'host', 'set', 'rooms/R/settings/skip', true, true],
+  ['an admin does not', closed, 'elif', 'set', 'rooms/R/settings/skip', true, false],
+  ['laser of a player', closed, 'cem', 'set', 'live/R/l/cem_dev1', { m: 'dot', p: '1,2' }, true],
+  ['not in the name of another  ', closed, 'cem', 'set', 'live/R/l/elif_dev1', { m: 'dot', p: '1,2' }, false],
   // worldbuilding
   ['player adds a page without a session', closed, 'cem', 'set', 'rooms/R/codex/n', { name: 'N' }, true],
   ['watcher cannot add a page', open, 'wat', 'set', 'rooms/R/codex/n', { name: 'N' }, false],

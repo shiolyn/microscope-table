@@ -37,9 +37,6 @@
         "push": {
           ".write": "auth != null && root.child('rooms').child($room).child('members').child(auth.uid).child('role').val() === 'player' && root.child('rooms').child($room).child('session/open').val() === true && root.child('rooms').child($room).child('session/lastAt').val() > now - root.child('rooms').child($room).child('settings/idleMin').val() * 60000"
         },
-        "notes": {
-          ".write": "auth != null && root.child('rooms').child($room).child('members').child(auth.uid).child('role').val() === 'player' && root.child('rooms').child($room).child('session/open').val() === true && root.child('rooms').child($room).child('session/lastAt').val() > now - root.child('rooms').child($room).child('settings/idleMin').val() * 60000"
-        },
         "periods": {
           "$id": {
             ".write": "auth != null && root.child('rooms').child($room).child('members').child(auth.uid).child('role').val() === 'player' && root.child('rooms').child($room).child('session/open').val() === true && root.child('rooms').child($room).child('session/lastAt').val() > now - root.child('rooms').child($room).child('settings/idleMin').val() * 60000",
@@ -56,6 +53,12 @@
           "$id": {
             ".write": "auth != null && root.child('rooms').child($room).child('members').child(auth.uid).child('role').val() === 'player' && root.child('rooms').child($room).child('session/open').val() === true && root.child('rooms').child($room).child('session/lastAt').val() > now - root.child('rooms').child($room).child('settings/idleMin').val() * 60000",
             ".validate": "newData.child('ord').isNumber() && (!newData.child('question').exists() || (newData.child('question').isString() && newData.child('question').val().length <= 1000)) && (!newData.child('text').exists() || (newData.child('text').isString() && newData.child('text').val().length <= 50000)) && newData.child('event').isString()"
+          }
+        },
+        "notes": {
+          "$id": {
+            ".write": "auth != null && root.child('rooms').child($room).child('members').child(auth.uid).child('role').val() === 'player' && root.child('rooms').child($room).child('session/open').val() === true && root.child('rooms').child($room).child('session/lastAt').val() > now - root.child('rooms').child($room).child('settings/idleMin').val() * 60000 && (auth != null && root.child('rooms').child($room).child('members').child(auth.uid).child('role').val() === 'player' && (root.child('rooms').child($room).child('hostUid').val() === auth.uid || root.child('rooms').child($room).child('managers').child(auth.uid).val() === true) || (!data.exists() || (!data.child('by').isString() || data.child('by').val() === auth.uid || !root.child('rooms').child($room).child('players').child(data.child('by').val()).child('share').exists() || root.child('rooms').child($room).child('players').child(data.child('by').val()).child('share').val() === 'all' || root.child('rooms').child($room).child('players').child(data.child('by').val()).child('share').val() === 'some' && root.child('rooms').child($room).child('players').child(data.child('by').val()).child('allow').child(auth.uid).val() === true)) && (!newData.exists() || data.exists() || (!newData.child('by').isString() || newData.child('by').val() === auth.uid || !root.child('rooms').child($room).child('players').child(newData.child('by').val()).child('share').exists() || root.child('rooms').child($room).child('players').child(newData.child('by').val()).child('share').val() === 'all' || root.child('rooms').child($room).child('players').child(newData.child('by').val()).child('share').val() === 'some' && root.child('rooms').child($room).child('players').child(newData.child('by').val()).child('allow').child(auth.uid).val() === true)))",
+            ".validate": "!data.exists() || newData.child('by').val() === data.child('by').val()"
           }
         },
         "codex": {
@@ -108,7 +111,10 @@
         },
         "settings": {
           ".write": "auth != null && root.child('rooms').child($room).child('members').child(auth.uid).child('role').val() === 'player' && (root.child('rooms').child($room).child('hostUid').val() === auth.uid || root.child('rooms').child($room).child('managers').child(auth.uid).val() === true)",
-          ".validate": "newData.child('idleMin').isNumber() && newData.child('idleMin').val() >= 5 && newData.child('idleMin').val() <= 720"
+          ".validate": "newData.child('idleMin').isNumber() && newData.child('idleMin').val() >= 5 && newData.child('idleMin').val() <= 720",
+          "skip": {
+            ".validate": "newData.isBoolean() && (newData.val() === data.val() || !root.child('rooms').child($room).exists() || auth != null && root.child('rooms').child($room).child('hostUid').val() === auth.uid)"
+          }
         },
         "session": {
           ".write": "auth != null && root.child('rooms').child($room).child('members').child(auth.uid).child('role').val() === 'player' && (root.child('rooms').child($room).child('hostUid').val() === auth.uid || root.child('rooms').child($room).child('managers').child(auth.uid).val() === true) && newData.exists()",

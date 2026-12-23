@@ -1,8 +1,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Plus, Pin, Lock, Trash2, Map as MapIcon, Minus, ChevronUp, ChevronDown, Maximize, Eye, ArrowLeftRight, Spline } from 'lucide-preact';
 import * as M from './model.js';
-import { useT, Tone, Dots, Who, Seg, liveMap, ghosts, isTyping, KIND, toast, useForce, plural } from './core.jsx';
-import { openForm, removeCard } from './forms.jsx';
+import { useT, Tone, Dots, Who, Seg, liveMap, ghosts, picks, Picks, isTyping, KIND, toast, useForce, plural } from './core.jsx';
+import { ls } from './store.js';
+import { openForm } from './forms.jsx';
 
 // ---------- text measuring so that fixed-height cards never cut words by surprise ----------
 let mctx; const mcache = new Map();
@@ -54,23 +55,23 @@ function LiveTag({ l }) { return l && l.kind === 'edit' ? <span class="live-tag"
 export const liveCls = l => (l ? ' live at-' + l.kind : '');
 export const liveSty = l => (l ? { '--live': l.color } : {});
 
-export function PeriodCard({ c, n, live, sel, onSelect, onOpen, style }) {
+export function PeriodCard({ c, n, pk, live, sel, onSelect, onOpen, style }) {
   return <article class={`card period ${c.tone || 'light'}${sel ? ' sel' : ''}${liveCls(live)}`} style={{ ...style, ...liveSty(live) }} data-card={c.id} title={live?.label}>
     <button class="card-hit" onClick={onSelect} onDblClick={onOpen} aria-label={`Period ${n}: ${c.title || 'not named yet'}`} />
-    <LiveTag l={live} /><Tone t={c.tone} /><span class="k">Period {n}</span><h3>{c.title || 'Not named yet'}</h3><p>{c.desc}</p>{c.bookend && <span class="be">{c.bookend}</span>}
+    <LiveTag l={live} /><Picks l={pk} /><Tone t={c.tone} /><span class="k">Period {n}</span><h3>{c.title || 'Not named yet'}</h3><p>{c.desc}</p>{c.bookend && <span class="be">{c.bookend}</span>}
   </article>;
 }
-export function EventCard({ c, live, sel, onSelect, style, desc }) {
+export function EventCard({ c, pk, live, sel, onSelect, style, desc }) {
   return <article class={`card event ${c.tone || 'light'}${sel ? ' sel' : ''}${liveCls(live)}`} style={{ ...style, ...liveSty(live) }} data-card={c.id} title={live?.label}>
     <button class="card-hit" onClick={onSelect} aria-label={`Event: ${c.title}`} />
-    <LiveTag l={live} /><span class="k"><Tone t={c.tone} />Event</span><h3>{c.title}</h3>{desc && c.desc && <p>{c.desc}</p>}
+    <LiveTag l={live} /><Picks l={pk} /><span class="k"><Tone t={c.tone} />Event</span><h3>{c.title}</h3>{desc && c.desc && <p>{c.desc}</p>}
   </article>;
 }
-export function SceneCard({ c, live, sel, onSelect, onOpen, style }) {
+export function SceneCard({ c, pk, live, sel, onSelect, onOpen, style }) {
   const open = M.isLiveScene(c), tone = c.tone || 'open';
   return <article class={`card scene ${tone}${sel ? ' sel' : ''}${liveCls(live)}`} style={{ ...style, ...liveSty(live) }} data-card={c.id} title={live?.label}>
     <button class="card-hit" onClick={onSelect} onDblClick={onOpen} aria-label={`Scene: ${c.question}`} />
-    <LiveTag l={live} /><span class="k"><Tone t={c.tone} />Scene{c.kind === 'dictated' ? ', dictated' : ''}</span><h3>{c.question}</h3>
+    <LiveTag l={live} /><Picks l={pk} /><span class="k"><Tone t={c.tone} />Scene{c.kind === 'dictated' ? ', dictated' : ''}</span><h3>{c.question}</h3>
     {(c.answer || open || c.status === 'moot') && <p class="ans">{c.answer ? <><b>Answer</b> {c.answer}</> : open ? 'Being played now' : 'Left unanswered'}</p>}
   </article>;
 }
@@ -78,9 +79,9 @@ export function Ghost({ q, style }) { return <div class="card ghostcard" style={
 
 export function Canvas() {
   const t = useT(), { store, ui } = t, g = store.game, S = ui.s, level = S.level === 'stage' ? 'chronicle' : S.level;
-  const gh = ghosts(store), live = liveMap(store);
+  const gh = ghosts(store), live = liveMap(store), pk = picks(store, ui);
   const L = useMemo(() => layout(g, level, gh), [g, level, JSON.stringify(gh.map(q => [q.kind, q.period, q.event, q.after, q.p?.id])), t.fonts]);
-  const vp = useRef(), world = useRef(), cam = useRef({ x: 0, y: 0, k: 1, ready: false }), [zoom, setZoom] = useState(1), [map, setMap] = useState(innerWidth > 1500);
+  const vp = useRef(), world = useRef(), cam = useRef({ x: 0, y: 0, k: 1, ready: false }), [zoom, setZoom] = useState(1), [map, setMapS] = useState(ls.get('map', false)), setMap = v => { setMapS(v); ls.set('map', v); };
   const [cur, setCur] = useState(null), [selNote, setSelNote] = useState(null), pts = useRef(new Map()), drag = useRef(null), force = useForce();
   const LR = useRef(L); LR.current = L;
   const mapSubs = useRef(() => {});
@@ -91,7 +92,7 @@ export function Canvas() {
     mapSubs.current(); t.camTick?.();
   };
   t.cam = cam;
-  const insets = () => { const W = vp.current.clientWidth, H = vp.current.clientHeight, wide = W > 900; return { l: wide ? (S.left ? 312 : 76) : 14, r: wide ? (S.panel || S.sel || M.activeScene(g) ? 352 : 24) : 14, t: wide ? 158 : 128, b: wide ? 104 : 150, W, H }; };
+  const insets = () => { const W = vp.current.clientWidth, H = vp.current.clientHeight, wide = W > 900; return { l: wide ? (S.left ? 312 : 76) : 14, r: wide ? (S.panel || S.sel || S.hist || M.activeScene(g) ? 376 : 24) : 14, t: wide ? 158 : 128, b: wide ? 104 : 150, W, H }; };
   const fit = () => { const L = LR.current, i = insets(), aw = i.W - i.l - i.r, ah = i.H - i.t - i.b, k = Math.max(i.W > 900 ? 0.45 : 0.55, Math.min(1.1, aw / L.w, Math.max(ah / L.h, 0.8))); const c = cam.current; c.k = k; c.x = L.w * k < aw ? i.l + (aw - L.w * k) / 2 : i.l; c.y = i.t + Math.max(0, Math.min(60, (ah - L.h * k) / 2)); c.ready = true; setZoom(k); paint(); };
   const zoomAt = (k, px, py) => { const c = cam.current; c.auto = false; k = Math.max(0.25, Math.min(2, k)); c.x = px - (px - c.x) * (k / c.k); c.y = py - (py - c.y) * (k / c.k); c.k = k; setZoom(k); paint(); };
   const zoomBy = f => zoomAt(cam.current.k * f, vp.current.clientWidth / 2, vp.current.clientHeight / 2);
@@ -105,28 +106,31 @@ export function Canvas() {
   }, [S.focusOn, L]);
 
   const pos = e => { const b = vp.current.getBoundingClientRect(), c = cam.current; return { sx: e.clientX - b.left, sy: e.clientY - b.top, x: (e.clientX - b.left - c.x) / c.k, y: (e.clientY - b.top - c.y) / c.k }; };
-  const mayTouch = n => n?.private || store.canPlay; // shared notes and drawings belong to the session
+  const mayTouch = n => !!n && store.mayTouch(n); // shared notes and drawings belong to the session, and to whoever their maker allows
   const save = (id, n) => (n && n.private ? store.setPrivateNote(id, n) : store.commit({ ['notes/' + id]: n }));
   const drop = (id, n) => { n.private && store.kind === 'cloud' ? store.setPrivateNote(id, null) : store.commit({ ['notes/' + id]: null }); setSelNote(null); };
   const notes = { ...(g.notes || {}), ...(store.kind === 'cloud' ? store.mine : {}) };
 
+  const mineL = useRef(null), laserTick = useRef(null), shine = p => { const x = Math.round(p.x), y = Math.round(p.y); mineL.current = { m: S.laser, x, y }; laserTick.current?.(); store.laser({ m: S.laser, x, y }); };
   const down = e => {
     if (e.target.closest('[data-ui]')) return; const p = pos(e);
     pts.current.set(e.pointerId, p); if (['pen', 'arrow'].includes(S.tool) && e.button === 0) vp.current.setPointerCapture?.(e.pointerId);
-    if (pts.current.size === 2) { const [a, b] = [...pts.current.values()]; drag.current = { m: 'pinch', d: Math.hypot(a.sx - b.sx, a.sy - b.sy), k: cam.current.k, cx: (a.sx + b.sx) / 2, cy: (a.sy + b.sy) / 2 }; setCur(null); return; }
+    if (pts.current.size === 2) { const [a, b] = [...pts.current.values()]; if (drag.current?.m === 'laser') { mineL.current = null; store.laser(null); } drag.current = { m: 'pinch', d: Math.hypot(a.sx - b.sx, a.sy - b.sy), k: cam.current.k, cx: (a.sx + b.sx) / 2, cy: (a.sy + b.sy) / 2 }; setCur(null); return; }
     const ah = e.target.dataset?.ah; if (ah && selNote && notes[selNote] && mayTouch(notes[selNote])) { vp.current.setPointerCapture?.(e.pointerId); drag.current = { m: 'ah', h: ah, id: selNote, n: notes[selNote] }; return; }
     const tool = e.button === 1 || e.button === 2 ? 'pan' : S.tool, noteEl = e.target.closest('[data-note]');
-    if (tool === 'select' && noteEl && !isTyping(e)) { const id = noteEl.dataset.note, n = notes[id]; if (!mayTouch(n)) return; setSelNote(id); drag.current = { m: 'note', id, n, p }; return; }
+    if (tool === 'select' && noteEl && !isTyping(e)) { const id = noteEl.dataset.note, n = notes[id]; if (!mayTouch(n)) { drag.current = { m: 'pan', p, x: cam.current.x, y: cam.current.y, moved: false, bg: true, locked: n }; return; } setSelNote(id); drag.current = { m: 'note', id, n, p }; return; }
+    if (tool === 'laser') { drag.current = { m: 'laser' }; vp.current.setPointerCapture?.(e.pointerId); shine(p); return; }
     if (tool === 'pen') { drag.current = { m: 'pen', pts: [[p.x, p.y]] }; setCur({ pen: [[p.x, p.y]] }); return; }
     if (tool === 'arrow') { drag.current = { m: 'arrow', from: p, to: p }; return; }
     if (tool === 'sticky' || tool === 'text') { const id = M.rid(); drag.current = { m: 'place', id }; save(id, { type: tool, ...anchorOf(L, p.x, p.y), t: '', by: store.pid, at: Date.now(), color: tool === 'sticky' ? 0 : null, private: tool === 'sticky' && store.kind === 'cloud' ? true : null }); setSelNote(id); ui.set({ tool: 'select' }); e.preventDefault(); return; }
     drag.current = { m: 'pan', p, x: cam.current.x, y: cam.current.y, moved: false, bg: !e.target.closest('.card,[data-note]') };
   };
   const move = e => {
-    const p = pos(e); store.moveCursor({ x: Math.round(p.x), y: Math.round(p.y) });
+    const p = pos(e); store.moveCursor(drag.current?.m === 'laser' ? null : { x: Math.round(p.x), y: Math.round(p.y) });
     if (pts.current.has(e.pointerId)) pts.current.set(e.pointerId, p); const q = drag.current; if (!q) return;
     if (q.m === 'pinch' && pts.current.size >= 2) { const [a, b] = [...pts.current.values()], cx = (a.sx + b.sx) / 2, cy = (a.sy + b.sy) / 2; cam.current.x += cx - q.cx; cam.current.y += cy - q.cy; q.cx = cx; q.cy = cy; zoomAt(q.k * Math.hypot(a.sx - b.sx, a.sy - b.sy) / q.d, cx, cy); return; }
     if (q.m === 'pan') { const dx = p.sx - q.p.sx, dy = p.sy - q.p.sy; if (!q.moved && Math.hypot(dx, dy) < 5) return; cam.current.auto = false; if (!q.moved) { q.moved = true; vp.current.setPointerCapture?.(e.pointerId); } vp.current.classList.add('grabbing'); cam.current.x = q.x + dx; cam.current.y = q.y + dy; paint(); }
+    if (q.m === 'laser') shine(p);
     if (q.m === 'pen') { const l = q.pts.at(-1); if (Math.hypot(p.x - l[0], p.y - l[1]) > 3 / cam.current.k) { q.pts.push([p.x, p.y]); setCur({ pen: [...q.pts] }); } }
     if (q.m === 'arrow') { q.to = p; setCur({ arrow: [q.from, p] }); }
     if (q.m === 'ah') { q.out = bendTo(L, q.n, q.h, p); setCur({ over: q.id, n: q.out }); }
@@ -135,8 +139,9 @@ export function Canvas() {
   const up = e => {
     pts.current.delete(e.pointerId); const q = drag.current; if (!q) return; if (q.m === 'pinch') { if (!pts.current.size) drag.current = null; return; }
     drag.current = null; vp.current.classList.remove('grabbing'); setCur(null);
+    if (q.m === 'laser') { mineL.current = null; laserTick.current?.(); store.laser(null); return; }
     if (q.m === 'pan' && q.moved) { const stop = ev => { ev.stopPropagation(); ev.preventDefault(); }; addEventListener('click', stop, true); setTimeout(() => removeEventListener('click', stop, true), 0); }
-    if (q.m === 'pan' && !q.moved) { if (q.bg) { setSelNote(null); if (S.sel) ui.set({ sel: null }); document.activeElement?.blur?.(); } }
+    if (q.m === 'pan' && !q.moved) { if (q.locked && store.canPlay) toast(`${g.players?.[q.locked.by]?.name || 'Its maker'} keeps this one to themselves.`); if (q.bg) { setSelNote(null); if (S.sel) ui.set({ sel: null }); document.activeElement?.blur?.(); } }
     if (q.m === 'pen' && q.pts.length > 2) { const [x0, y0] = q.pts[0], a = anchorOf(L, x0, y0); let s = q.pts; if (s.length > 160) { const f = s.length / 160; s = Array.from({ length: 160 }, (_, i) => q.pts[Math.floor(i * f)]); } save(M.rid(), { type: 'pen', ...a, path: s.map(([x, y]) => `${Math.round(x - x0)},${Math.round(y - y0)}`).join(' '), by: store.pid, at: Date.now() }); }
     if (q.m === 'arrow' && Math.hypot(q.to.x - q.from.x, q.to.y - q.from.y) > 14) { q.id = M.rid(); save(q.id, { type: 'arrow', ...anchorOf(L, q.from.x, q.from.y), end: anchorOf(L, q.to.x, q.to.y), line: S.arrow, by: store.pid, at: Date.now() }); ui.set({ tool: 'select' }); setSelNote(q.id); }
     if (q.m === 'ah' && q.out) { const { id, ...x } = q.out; save(q.id, x); }
@@ -149,7 +154,7 @@ export function Canvas() {
   }, []);
   useEffect(() => { const k = e => { if (isTyping(e)) return; if ((e.key === 'Delete' || e.key === 'Backspace') && selNote && notes[selNote] && mayTouch(notes[selNote])) { e.preventDefault(); drop(selNote, notes[selNote]); toast('Note deleted.', ['Undo', () => store.undo()]); } if (e.key === 'Escape') setSelNote(null); }; addEventListener('keydown', k); return () => removeEventListener('keydown', k); });
 
-  const pick = id => ui.set({ sel: id, panel: S.panel?.edit ? null : S.panel });
+  const pick = id => ui.set({ sel: id, hist: false, panel: S.panel?.edit ? null : S.panel });
   const num = {}; M.periodsOf(g).forEach((p, i) => (num[p.id] = i + 1));
   const canAdd = store.canPlay && (g.phase === 'play' || g.setupStep === 3);
   const trueCols = L.cols;
@@ -162,7 +167,7 @@ export function Canvas() {
         {level !== 'eras' && trueCols.map(c => { const es = Object.values(L.at).filter(r => r.type === 'event' && r.par === c.p.id); return <g key={c.p.id}>{es.map((r, i) => <path class="stem" key={r.c.id} d={i === 0 ? `M${c.x + PW / 2} ${PH}V${r.y}` : ''} />)}{es.map(r => { const ss = Object.values(L.at).filter(q => q.type === 'scene' && q.par === r.c.id); const l = ss.at(-1); return l ? <path class="stem" key={'s' + r.c.id} d={`M${r.x + 14} ${r.y + r.h}V${l.y + 22 - 8}q0 8 8 8H${l.x}` + ss.slice(0, -1).map(q => `M${r.x + 14} ${q.y + 14}q0 8 8 8H${q.x}`).join('')} /> : null; })}</g>; })}
       </svg>
       {Object.entries(L.at).map(([id, r]) => { const st = { left: r.x, top: r.y, width: r.w, height: r.h }; if (r.c.ghost) return <Ghost key={id} q={r.c.ghost} style={st} />;
-        const pr = { key: id, c: r.c, live: live[id], sel: S.sel === id, onSelect: () => pick(id), style: st };
+        const pr = { key: id, c: r.c, live: live[id], pk: pk[id], sel: S.sel === id, onSelect: () => pick(id), style: st };
         return r.type === 'period' ? <PeriodCard {...pr} n={num[id]} onOpen={() => level === 'eras' && ui.set({ level: 'chronicle', focusOn: { id, n: Date.now() } })} /> : r.type === 'event' ? <EventCard {...pr} /> : <SceneCard {...pr} onOpen={() => ui.set({ level: 'stage', stageId: id })} />; })}
       {trueCols.map((c, i) => { if (c.p.ghost) return null; const es = M.eventsOf(g, c.p.id); return <div key={c.p.id}>
         {canAdd && i < trueCols.length - 1 && <button class="plus" style={{ left: c.x + PW + GAP / 2, top: PH / 2 }} aria-label={`Add a Period after ${c.p.title}`} title="Add a Period here" onClick={() => openForm(t, 'period', { after: c.p.id })}><Plus /></button>}
@@ -179,6 +184,7 @@ export function Canvas() {
       {selNote && notes[selNote] && mayTouch(notes[selNote]) && !cur && ['pen', 'arrow'].includes(notes[selNote].type) && (() => { const { id, ...n } = notes[selNote], r = resolve(L, n), z = n.end && resolve(L, n.end); if (!r) return null; if (n.type === 'pen') return <button data-ui class="icon note-del" style={{ left: r.x, top: r.y - 34 }} aria-label="Delete drawing" onClick={() => drop(selNote, n)}><Trash2 /></button>;
         if (!z) return null; const c = ctrl(n, r, z), top = Math.min(r.y, z.y, (r.y + 2 * c.y + z.y) / 4), up = x => save(selNote, { ...n, ...x });
         return <div class="panel arrowbar" data-ui style={{ left: (r.x + z.x) / 2, top: top - 14 }}><Seg small label="Arrow line" value={n.line || 'dash'} onChange={v => up({ line: v })} options={[['solid', <i class="ln" title="Solid" />], ['dash', <i class="ln d" title="Dashed" />]]} /><button class="btn mini" title="Swap start and end" onClick={() => { const e = n.end, back = bend(n, r, z); save(selNote, { ...n, a: null, ...e, end: { a: n.a || null, x: n.x, y: n.y, ax: n.ax, ay: n.ay }, cx: -back.cx, cy: -back.cy }); }}><ArrowLeftRight />Reverse</button><button class="btn mini" onClick={() => up({ cx: 0, cy: 0 })} disabled={n.cx === 0 && n.cy === 0}><Spline />Straighten</button><button class="icon ghost danger" aria-label="Delete arrow" onClick={() => { drop(selNote, n); toast('Arrow deleted.', ['Undo', () => store.undo()]); }}><Trash2 /></button></div>; })()}
+      <Lasers mine={mineL} tick={laserTick} k={zoom} />
       <Cursors />
     </div>
     <div class="panel zoombar" data-ui>
@@ -215,6 +221,23 @@ function Cursors() {
   const { store } = useT(), f = useForce(); useEffect(() => { store.cursorSubs.add(f); return () => store.cursorSubs.delete(f); }, [store]);
   if (store.kind !== 'cloud') return null; const g = store.game;
   return Object.entries(store.cursors).filter(([u, c]) => u !== store.cid && c && store.peers[u]).map(([u, c]) => { const p = g.players?.[store.peers[u].pid]; return p && <div class="cursor" key={u} style={{ transform: `translate(${c.x}px,${c.y}px)`, '--c': p.color }}><svg width="20" height="20" viewBox="0 0 20 20"><path d="M2 2l15 6-6.5 2.4L8 17z" /></svg><span>{p.name}</span></div>; });
+}
+/** Laser pointers. A dot follows the finger; a trail fades behind it. Nothing is drawn while nobody points. */
+const TRAIL = 900;
+function Lasers({ mine, tick, k }) {
+  const { store } = useT(), force = useForce(), T = useRef({}), raf = useRef(0);
+  const feed = () => {
+    const g = store.game, now = performance.now(), all = {}; if (mine.current) all.me = { m: mine.current.m, pts: [[mine.current.x, mine.current.y]], p: store.me };
+    for (const u in store.lasers) { if (u === store.cid) continue; const l = store.lasers[u], a = String(l.p || '').split(',').map(Number), pts = []; for (let i = 0; i + 1 < a.length; i += 2) if (isFinite(a[i]) && isFinite(a[i + 1])) pts.push([a[i], a[i + 1]]); if (pts.length) all[u] = { m: l.m, n: l.n, pts, p: g.players?.[u.split('_')[0]] }; }
+    for (const u in all) { const l = all[u], t = (T.current[u] ||= { pts: [] }); if (u !== 'me' && t.n === l.n) continue; t.n = l.n; t.m = l.m; t.p = l.p; t.on = true; const step = u === 'me' ? 0 : 90 / l.pts.length; l.pts.forEach(([x, y], i) => t.pts.push([x, y, now + i * step])); if (t.pts.length > 160) t.pts = t.pts.slice(-160); }
+    for (const u in T.current) if (!all[u]) T.current[u].on = false;
+    if (!raf.current) raf.current = requestAnimationFrame(frame);
+  };
+  const frame = () => { const now = performance.now(); let any = false; for (const u in T.current) { const t = T.current[u]; const last = t.pts.at(-1); t.pts = t.pts.filter(p => now - p[2] < TRAIL); if (!t.pts.length && t.on && last) t.pts = [last]; if (!t.on && (t.m !== 'trail' || !t.pts.length)) delete T.current[u]; else if (!t.on || t.pts.length > 1) any = true; } raf.current = any ? requestAnimationFrame(frame) : 0; force(); };
+  useEffect(() => { tick.current = feed; store.laserSubs.add(feed); feed(); return () => { store.laserSubs.delete(feed); cancelAnimationFrame(raf.current); }; }, [store]);
+  const l = Object.entries(T.current); if (!l.length) return null; const now = performance.now(), r = 1 / k;
+  return <><svg class="lasers" width="1" height="1" aria-hidden="true">{l.map(([u, t]) => { const v = t.pts.filter(p => p[2] <= now + 1), h = v.at(-1) || t.pts[0]; if (!h) return null; return <g key={u} style={{ '--c': t.p?.color || 'var(--glow)' }}>{t.m === 'trail' && v.slice(1).map((p, i) => { const a = Math.max(0, 1 - (now - p[2]) / TRAIL); return <line key={i} x1={v[i][0]} y1={v[i][1]} x2={p[0]} y2={p[1]} style={{ opacity: a * 0.85, strokeWidth: (2 + 5 * a) * r }} />; })}{t.on && <><circle class="halo" cx={h[0]} cy={h[1]} r={13 * r} /><circle cx={h[0]} cy={h[1]} r={5.5 * r} /></>}</g>; })}</svg>
+    {l.map(([u, t]) => { const h = t.pts.filter(p => p[2] <= now + 1).at(-1); return u !== 'me' && t.on && h && <span key={u} class="lname" style={{ left: h[0], top: h[1], '--c': t.p?.color, transform: `scale(${r}) translate(14px,8px)` }}>{t.p?.name}</span>; })}</>;
 }
 function Minimap({ L, cam, vp, reg, go, live }) {
   const f = useForce(); useEffect(() => { reg(f); return () => reg(() => {}); }, []);

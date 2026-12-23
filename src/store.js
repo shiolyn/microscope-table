@@ -1,5 +1,5 @@
 // State container with two back ends: this browser (solo) or Firebase Realtime Database (shared table).
-import { rid, vals, roomCode, sessionLive, touchesPlay } from './model.js';
+import { rid, vals, roomCode, sessionLive, touchesPlay, mayTouchNote } from './model.js';
 import { signIn, useCode, renewCode } from './identity.js';
 import { getPath, tidy, applyPatch } from './tree.js';
 import { diff, merge, quiet, overflow, lostMedia, restore } from './history.js';
@@ -39,7 +39,7 @@ export const localGames = async () => (await disk.all('games')).sort((a, b) => b
 
 // ---------- base store ----------
 class Base {
-  constructor(id) { this.id = id; this.game = null; this.status = 'loading'; this.peers = {}; this.cursors = {}; this.mine = {}; this.subs = new Set(); this.cursorSubs = new Set(); this.undos = []; this.redos = []; this.act = null; this.fresh = 0; this.since = 0; }
+  constructor(id) { this.id = id; this.game = null; this.status = 'loading'; this.peers = {}; this.cursors = {}; this.lasers = {}; this.laserSubs = new Set(); this.mine = {}; this.subs = new Set(); this.cursorSubs = new Set(); this.undos = []; this.redos = []; this.act = null; this.fresh = 0; this.since = 0; }
   sub(f) { this.subs.add(f); return () => this.subs.delete(f); }
   emit() { this.subs.forEach(f => f()); }
   get cid() { return this.uid; }
@@ -48,6 +48,8 @@ class Base {
   allowed() { return true; }
   /** Host or trusted player: may change settings and sessions. In a solo history that is always you. */
   get runs() { return !!this.pid; }
+  /** The maker, the people they allow, and admins may change a drawing or note. */
+  mayTouch(n) { return n.private ? true : this.canPlay && (this.runs || mayTouchNote(this.game, this.pid, n)); }
   get isHost() { return true; }
   get live() { return true; }
   lockOf() { return null; }
@@ -76,7 +78,9 @@ class Base {
   undo() { const u = this.undos.at(-1); if (!u || !this.allowed(u[0])) return !!u; this.undos.pop(); this.redos.push([this.inverse(u[0]), u[0]]); this.put(u[0]); return true; }
   redo() { const u = this.redos.at(-1); if (!u || !this.allowed(u[0])) return !!u; this.redos.pop(); this.undos.push([this.inverse(u[0]), u[0]]); this.put(u[0]); return true; }
   setAct(act) { if (JSON.stringify(act) === JSON.stringify(this.act)) return; this.act = act; this.pushPresence(); this.emit(); }
-  pushPresence() {} moveCursor() {} close() {}
+  /** Shows the others which card or page this player has in front of them. */
+  setSel(sel) { if (sel === this.sel) return; this.sel = sel; this.pushPresence(); }
+  pushPresence() {} moveCursor() {} laser() {} close() {}
 }
 
 // ---------- solo / this browser ----------
@@ -206,12 +210,13 @@ export class CloudStore extends Base {
       const byKey = v => v || {};
       listen('live/' + this.id + '/p', v => { this.peers = byKey(v); this.emit(); });
       listen('live/' + this.id + '/c', v => { this.cursors = byKey(v); this.cursorSubs.forEach(f => f()); });
+      listen('live/' + this.id + '/l', v => { this.lasers = byKey(v); this.laserSubs.forEach(f => f()); });
       listen('locks/' + this.id, v => { this.locks = v || {}; this.emit(); });
       listen('private/' + this.id + '/' + this.uid, v => { this.mine = v || {}; this.emit(); });
       this.offs.push(D.onValue(this.path('.info/serverTimeOffset'), s => { this.skew = s.val() || 0; }));
       this.offs.push(D.onValue(this.path('.info/connected'), s => {
         this.connected = !!s.val();
-        if (this.connected) { for (const k of ['p', 'c']) D.onDisconnect(this.path(`live/${this.id}/${k}/${this.cid}`)).remove(); if (this.held) this.hold(this.held); this.pushPresence(); }
+        if (this.connected) { for (const k of ['p', 'c', 'l']) D.onDisconnect(this.path(`live/${this.id}/${k}/${this.cid}`)).remove(); if (this.held) this.hold(this.held); this.pushPresence(); }
         this.emit();
       }));
       let was = null; const tick = setInterval(() => { const l = this.live; if (l !== was) { was = l; this.emit(); } }, 5000); this.offs.push(() => clearInterval(tick));
@@ -253,7 +258,7 @@ export class CloudStore extends Base {
   /** Only the host's page clears old lines. The rules allow nobody else to. */
   async tidyLog() {
     const { drop, slim } = overflow(await this.log()), p = {};
-    for (const e of drop) { if (e.items.some(i => i.t === 'entry' && (i.a === 'del' || i.f?.includes('media')))) { const d = await this.details(e); for (const m of d ? lostMedia(this.game, d) : []) p[`media/${this.id}/${m}`] = null; } p[`history/${this.id}/${e.id}`] = null; p[`details/${this.id}/${e.id}`] = null; }
+    for (const e of drop) { if (e.items.some(i => i.t === 'entry' && (i.a === 'del' || i.a === 'unmedia' || i.f?.includes('media')))) { const d = await this.details(e); for (const m of d ? lostMedia(this.game, d) : []) p[`media/${this.id}/${m}`] = null; } p[`history/${this.id}/${e.id}`] = null; p[`details/${this.id}/${e.id}`] = null; }
     for (const e of slim) p[`details/${this.id}/${e.id}`] = null;
     if (Object.keys(p).length) await this.f.D.update(this.path(''), p);
   }
@@ -287,12 +292,19 @@ export class CloudStore extends Base {
   // ----- presence -----
   pushPresence() {
     if (!this.f || !this.pid) return;
-    this.f.D.set(this.path(`live/${this.id}/p/${this.cid}`), tidy({ pid: this.pid, at: Date.now(), act: this.act })).catch(() => {});
+    this.f.D.set(this.path(`live/${this.id}/p/${this.cid}`), tidy({ pid: this.pid, at: Date.now(), act: this.act, sel: this.sel })).catch(() => {});
   }
   moveCursor(c) {
     if (!this.f || !this.pid || Object.keys(this.peers).length < 2) return;
     this.nextC = c; if (this.ct) return;
     this.ct = setTimeout(() => { this.ct = 0; this.f.D.set(this.path(`live/${this.id}/c/${this.cid}`), this.nextC).catch(() => {}); }, 110);
+  }
+  /** The laser: the points since the last send, never stored. null switches it off. */
+  laser(p) {
+    if (!this.f || !this.pid || this.stale || Object.keys(this.peers).length < 2) return; const r = this.path(`live/${this.id}/l/${this.cid}`);
+    if (!p) { clearTimeout(this.lt); this.lt = 0; this.lq = null; this.f.D.remove(r).catch(() => {}); return; }
+    this.lq ||= { m: p.m, p: [] }; this.lq.p.push(p.x, p.y); if (this.lt) return;
+    this.lt = setTimeout(() => { this.lt = 0; const q = this.lq; this.lq = null; if (q) this.f.D.set(r, { m: q.m, n: Date.now(), p: q.p.slice(-40).join(',') }).catch(() => {}); }, 90);
   }
   setPrivateNote(id, n) { return this.f.D.set(this.path(`private/${this.id}/${this.uid}/${id}`), tidy(n)); }
   // Ballots live outside the room. The rules keep each one readable by its owner only until the reveal.
@@ -308,7 +320,7 @@ export class CloudStore extends Base {
     clearTimeout(this.typingT); this.typing = null; this.gone = true; D.onDisconnect(seen).cancel().catch(() => {});
     try { await D.update(this.path(''), p); } catch (e) { this.gone = false; this.error = explain(e); this.emit(); return false; } await disk.del('rooms', this.id).catch(() => {}); return true;
   }
-  close() { this.shut = true; this.keep?.(); if (this.f) { this.release(); if (this.arrived === 2) { const seen = this.path(`users/${this.uid}/rooms/${this.id}/seen`); this.f.D.onDisconnect(seen).cancel().catch(() => {}); if (!this.gone) this.f.D.set(seen, NOW).catch(() => {}); } for (const k of ['p', 'c']) this.f.D.remove(this.path(`live/${this.id}/${k}/${this.cid}`)).catch(() => {}); } this.offs.forEach(f => f()); clearInterval(this.beat); }
+  close() { this.shut = true; this.keep?.(); if (this.f) { this.release(); if (this.arrived === 2) { const seen = this.path(`users/${this.uid}/rooms/${this.id}/seen`); this.f.D.onDisconnect(seen).cancel().catch(() => {}); if (!this.gone) this.f.D.set(seen, NOW).catch(() => {}); } for (const k of ['p', 'c', 'l']) this.f.D.remove(this.path(`live/${this.id}/${k}/${this.cid}`)).catch(() => {}); } this.offs.forEach(f => f()); clearInterval(this.beat); }
 }
 export function explain(e) {
   const m = String(e?.code || e?.message || e);

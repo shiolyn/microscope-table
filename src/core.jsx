@@ -12,7 +12,7 @@ export const useForce = () => useReducer(x => x + 1, 0)[1];
 export function makeUi() {
   const subs = new Set();
   const u = {
-    s: { view: 'canvas', level: 'chronicle', sel: null, panel: null, tool: 'select', left: innerWidth > 900, chat: false, oracle: false, dlg: null, entry: null, cat: 'all', codexForm: null, trail: [], arrow: ls.get('arrow', 'dash'), trace: '', focusOn: null, lastSeenChat: Date.now() },
+    s: { view: 'canvas', level: 'chronicle', sel: null, panel: null, tool: 'select', left: innerWidth > 900, chat: false, oracle: false, dlg: null, entry: null, cat: 'all', codexForm: null, trail: [], arrow: ls.get('arrow', 'dash'), trace: '', focusOn: null, lastSeenChat: Date.now(), hist: false, media: false, changesOf: null, viewer: null, laser: ls.get('laser', 'dot'), picks: ls.get('picks', true) },
     set(p) { u.s = { ...u.s, ...p }; subs.forEach(f => f()); },
     sub(f) { subs.add(f); return () => subs.delete(f); },
   };
@@ -107,6 +107,13 @@ export function liveMap(store) {
   }
   return m;
 }
+/** Which cards and pages the others have in front of them: { id: [{ name, color }] }. */
+export function picks(store, ui) {
+  const g = store.game, m = {}; if (store.kind !== 'cloud' || !ui.s.picks) return m;
+  for (const [u, v] of Object.entries(store.peers)) { const p = g.players?.[v.pid]; if (u === store.cid || !v.sel || !p || v.pid === store.pid || v.act?.id === v.sel) continue; const l = (m[v.sel] ||= []); if (!l.some(x => x.id === v.pid)) l.push({ id: v.pid, name: p.name, color: p.color }); }
+  return m;
+}
+export const Picks = ({ l }) => (l ? <span class="picks" aria-hidden="true">{l.slice(0, 3).map((p, i) => <i key={p.id} style={{ '--c': p.color, '--i': i }} />)}<em>{l.map(p => <b key={p.id} style={{ '--c': p.color }}>{p.name}</b>)}</em></span> : null);
 /** Placeholders for cards somebody is writing. The text itself never leaves their device. */
 export function ghosts(store) {
   const g = store.game, o = [];

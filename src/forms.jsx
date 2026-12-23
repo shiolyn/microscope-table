@@ -186,14 +186,27 @@ export function removeCard(store, id) {
   if (g.phase === 'setup' && c.by && g.firstPass?.[c.by]) p['firstPass/' + c.by] = null;
   store.commit(p);
 }
-export function Inspector({ id }) {
+/** Move, edit and delete, at the foot of a selected card. */
+export function CardTools({ id }) {
   const t = useT(), { store, ui } = t, g = store.game, c = M.cardOf(g, id); if (!c || c.type === 'entry') return null;
   const kids = c.type === 'period' ? M.eventsOf(g, id) : c.type === 'event' ? M.scenesOf(g, id) : [];
   const sibs = c.type === 'period' ? M.periodsOf(g) : c.type === 'event' ? M.eventsOf(g, c.period) : M.scenesOf(g, c.event), i = sibs.findIndex(s => s.id === id);
   const lo = c.type === 'period' ? 1 : 0, hi = sibs.length - (c.type === 'period' ? 2 : 1), can = store.canPlay && !c.bookend && sibs.length > 1;
   const move = by => { const o = sibs.filter(s => s.id !== id), j = i + by; store.commit({ [`${M.coll[c.type]}/${id}/ord`]: M.ordAfter(o, o[j - 1]?.id || null) }); };
   const del = async () => { const n = c.type === 'period' ? kids.length : kids.length; if (await ask({ title: `Delete this ${KIND[c.type]}?`, lines: [n ? `${plural(n, c.type === 'period' ? 'Event' : 'Scene')} inside it will go too.` : 'In play nothing is ever removed from the history. Delete only to fix a mistake.'], yes: 'Delete', danger: true })) { removeCard(store, id); ui.set({ sel: null }); toast(`${KIND[c.type]} deleted.`, ['Undo', () => store.undo()]); } };
-  const ents = M.entriesOn(g, c), log = M.sorted(c.log, 'at');
+  if (!store.canPlay) return null;
+  return <footer class="pfoot wrap">
+      {store.canPlay && c.type === 'period' && <button class="btn" onClick={() => openForm(t, 'event', { period: id })}><Plus />Event inside</button>}
+      {store.canPlay && c.type === 'event' && <button class="btn" onClick={() => openForm(t, 'scene', { event: id })}><Plus />Scene inside</button>}
+      <span class="grow" />
+      {can && <><button class="icon ghost" title="Move earlier" aria-label="Move earlier" disabled={i <= lo} onClick={() => move(-1)}>{c.type === 'period' ? <ArrowLeft /> : <ArrowUp />}</button><button class="icon ghost" title="Move later" aria-label="Move later" disabled={i >= hi} onClick={() => move(1)}>{c.type === 'period' ? <ArrowRight /> : <ArrowDown />}</button></>}
+      {store.canPlay && <button class="icon ghost" title="Edit" aria-label="Edit" onClick={() => ui.set({ panel: { edit: id } })}><Pencil /></button>}
+      {store.canPlay && !c.bookend && <button class="icon ghost danger" title="Delete" aria-label="Delete" onClick={del}><Trash2 /></button>}
+    </footer>;
+}
+export function Inspector({ id }) {
+  const t = useT(), { store, ui } = t, g = store.game, c = M.cardOf(g, id); if (!c || c.type === 'entry') return null;
+  const kids = c.type === 'period' ? M.eventsOf(g, id) : c.type === 'event' ? M.scenesOf(g, id) : [], ents = M.entriesOn(g, c);
   return <section class="panel dock" aria-label="Card details">
     <header class="phead"><span class="kind"><Tone t={c.tone} />{KIND[c.type]}{c.bookend ? `, ${c.bookend}` : ''}</span><button class="icon ghost" aria-label="Close" onClick={() => ui.set({ sel: null })}><X /></button></header>
     <div class="pbody">
@@ -207,15 +220,7 @@ export function Inspector({ id }) {
       {kids.length > 0 && <><h4>{c.type === 'period' ? 'Events' : 'Scenes'}</h4><ul class="kids">{kids.map(k => <li key={k.id}><button onClick={() => ui.set({ sel: k.id, level: ui.s.level === 'eras' ? 'chronicle' : ui.s.level, focusOn: { id: k.id, n: Date.now() } })}><Tone t={k.tone} />{k.title || k.question}</button></li>)}</ul></>}
       <p class="meta">{c.by && g.players?.[c.by] ? <>Added by <Who p={g.players[c.by]} /></> : 'Made together during setup'}{c.focus && g.focuses?.[c.focus] ? <> under the Focus "{g.focuses[c.focus].text}"</> : null}</p>
     </div>
-    <footer class="pfoot wrap">
-      {store.canPlay && c.type === 'period' && <button class="btn" onClick={() => openForm(t, 'event', { period: id })}><Plus />Event inside</button>}
-      {store.canPlay && c.type === 'event' && <button class="btn" onClick={() => openForm(t, 'scene', { event: id })}><Plus />Scene inside</button>}
-      {c.type === 'scene' && <button class="btn" onClick={() => ui.set({ level: 'stage', view: 'canvas', stageId: id })}><Clapperboard />{M.isLiveScene(c) ? 'Go to Stage' : log.length ? 'Read on Stage' : 'Open on Stage'}</button>}
-      <span class="grow" />
-      {can && <><button class="icon ghost" title="Move earlier" aria-label="Move earlier" disabled={i <= lo} onClick={() => move(-1)}>{c.type === 'period' ? <ArrowLeft /> : <ArrowUp />}</button><button class="icon ghost" title="Move later" aria-label="Move later" disabled={i >= hi} onClick={() => move(1)}>{c.type === 'period' ? <ArrowRight /> : <ArrowDown />}</button></>}
-      {store.canPlay && <button class="icon ghost" title="Edit" aria-label="Edit" onClick={() => ui.set({ panel: { edit: id } })}><Pencil /></button>}
-      {store.canPlay && !c.bookend && <button class="icon ghost danger" title="Delete" aria-label="Delete" onClick={del}><Trash2 /></button>}
-    </footer>
+    <CardTools id={id} />
   </section>;
 }
 

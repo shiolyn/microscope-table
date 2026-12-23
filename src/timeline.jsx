@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Plus, Minus, ExternalLink, Clapperboard, Pencil, Crosshair } from 'lucide-preact';
 import * as M from './model.js';
-import { useT, Tone, Seg, liveMap, ghosts } from './core.jsx';
+import { useT, Tone, Seg, liveMap, ghosts, picks } from './core.jsx';
 import { ls } from './store.js';
 import { openForm } from './forms.jsx';
 import { PeriodCard, EventCard, SceneCard, Ghost } from './canvas.jsx';
@@ -26,7 +26,7 @@ function grid(g, gh) {
   return { P, E, S, n: col - 1 };
 }
 export function Timeline() {
-  const t = useT(), { store, ui } = t, g = store.game, sel = ui.s.sel, gh = ghosts(store), live = liveMap(store), box = useRef();
+  const t = useT(), { store, ui } = t, g = store.game, sel = ui.s.sel, gh = ghosts(store), live = liveMap(store), pk = picks(store, ui), box = useRef();
   const T = useMemo(() => grid(g, gh), [g, JSON.stringify(gh.map(q => [q.kind, q.period, q.event, q.after, q.p?.id]))]);
   const [k, setK] = useState(ls.get('tz', innerWidth < 760 ? 0.8 : 1)), zoom = f => { const v = Math.max(0.5, Math.min(1.5, k * f)); setK(v); ls.set('tz', v); };
   const trace = g.codex?.[ui.s.trace] ? { ...g.codex[ui.s.trace], id: ui.s.trace } : null, dim = c => (trace && !M.entryOnCard(trace, c) ? ' dim' : '');
@@ -37,10 +37,10 @@ export function Timeline() {
   return <div class="timeline">
     <div class="tl-tools">{entries.length > 0 && <label class="trace"><Crosshair /><span>Trace</span><select value={ui.s.trace} onChange={e => ui.set({ trace: e.currentTarget.value })}><option value="">Everything</option>{entries.map(e => <option value={e.id} key={e.id}>{e.name}</option>)}</select></label>}</div>
     <div class="tl-wrap"><div class="tl-scroll" ref={box}><div class="tl" style={{ '--k': k }}>
-      <div class="lane-l">Periods</div><div class="lane pl" style={{ '--n': T.n }}>{T.P.map(r => <div class={'cell' + (r.c.ghost ? '' : dim({ ...r.c, type: 'period' }))} style={gc(r)} key={r.c.id}>{r.c.ghost ? <Ghost q={r.c.ghost} /> : <><PeriodCard c={r.c} n={num[r.c.id]} live={live[r.c.id]} sel={sel === r.c.id} onSelect={() => pick(r.c.id)} />{canAdd && r.c.bookend !== 'end' && <button class="plus" title="Add a Period here" aria-label={`Add a Period after ${r.c.title}`} onClick={() => openForm(t, 'period', { after: r.c.id })}><Plus /></button>}</>}</div>)}</div>
-      <div class="lane-l">Events</div><div class="lane el" style={{ '--n': T.n }}>{T.E.map(r => <div class={'cell' + (r.c.ghost ? '' : dim({ ...r.c, type: 'event' }))} style={gc(r)} key={r.c.id}><i class="up" />{r.c.ghost ? <Ghost q={r.c.ghost} /> : <EventCard c={r.c} desc live={live[r.c.id]} sel={sel === r.c.id} onSelect={() => pick(r.c.id)} />}</div>)}
+      <div class="lane-l">Periods</div><div class="lane pl" style={{ '--n': T.n }}>{T.P.map(r => <div class={'cell' + (r.c.ghost ? '' : dim({ ...r.c, type: 'period' }))} style={gc(r)} key={r.c.id}>{r.c.ghost ? <Ghost q={r.c.ghost} /> : <><PeriodCard c={r.c} pk={pk[r.c.id]} n={num[r.c.id]} live={live[r.c.id]} sel={sel === r.c.id} onSelect={() => pick(r.c.id)} />{canAdd && r.c.bookend !== 'end' && <button class="plus" title="Add a Period here" aria-label={`Add a Period after ${r.c.title}`} onClick={() => openForm(t, 'period', { after: r.c.id })}><Plus /></button>}</>}</div>)}</div>
+      <div class="lane-l">Events</div><div class="lane el" style={{ '--n': T.n }}>{T.E.map(r => <div class={'cell' + (r.c.ghost ? '' : dim({ ...r.c, type: 'event' }))} style={gc(r)} key={r.c.id}><i class="up" />{r.c.ghost ? <Ghost q={r.c.ghost} /> : <EventCard c={r.c} pk={pk[r.c.id]} desc live={live[r.c.id]} sel={sel === r.c.id} onSelect={() => pick(r.c.id)} />}</div>)}
         {canAdd && T.P.filter(r => !r.c.ghost && !M.eventsOf(g, r.c.id).length && !T.E.some(e => e.a === r.a)).map(r => <div class="cell" style={gc(r)} key={'a' + r.c.id}><button class="addslot" onClick={() => openForm(t, 'event', { period: r.c.id })}><Plus />Event</button></div>)}</div>
-      <div class="lane-l">Scenes</div><div class="lane sl" style={{ '--n': T.n }}>{T.S.map(r => <div class={'cell' + (r.c.ghost ? '' : dim({ ...r.c, type: 'scene' }))} style={gc(r)} key={r.c.id}><i class="up" />{r.c.ghost ? <Ghost q={r.c.ghost} /> : <SceneCard c={r.c} live={live[r.c.id]} sel={sel === r.c.id} onSelect={() => pick(r.c.id)} onOpen={() => ui.set({ view: 'canvas', level: 'stage', stageId: r.c.id })} />}</div>)}{!T.S.length && <p class="empty lane-empty">Scenes will line up here under their Events.</p>}</div>
+      <div class="lane-l">Scenes</div><div class="lane sl" style={{ '--n': T.n }}>{T.S.map(r => <div class={'cell' + (r.c.ghost ? '' : dim({ ...r.c, type: 'scene' }))} style={gc(r)} key={r.c.id}><i class="up" />{r.c.ghost ? <Ghost q={r.c.ghost} /> : <SceneCard c={r.c} pk={pk[r.c.id]} live={live[r.c.id]} sel={sel === r.c.id} onSelect={() => pick(r.c.id)} onOpen={() => ui.set({ view: 'canvas', level: 'stage', stageId: r.c.id })} />}</div>)}{!T.S.length && <p class="empty lane-empty">Scenes will line up here under their Events.</p>}</div>
     </div></div>
     <div class="panel tl-zoom"><button class="icon ghost" aria-label="Zoom out" onClick={() => zoom(1 / 1.15)}><Minus /></button><button class="pct" onClick={() => { setK(1); ls.set('tz', 1); }}>{Math.round(k * 100)}%</button><button class="icon ghost" aria-label="Zoom in" onClick={() => zoom(1.15)}><Plus /></button></div></div>
     <div class="panel tl-bar">{c && c.type !== 'entry' ? <><p><span class="lab">Selected {c.type}</span><b>{M.cardName(c)}</b></p>

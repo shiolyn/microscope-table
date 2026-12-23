@@ -9,6 +9,9 @@ assert.deepEqual(at({ 'events/n': { title: 'New', period: 'p' }, 'turn/made/n': 
 assert.deepEqual(at({ 'events/e/title': 'F' }), { items: [{ t: 'event', a: 'edit', id: 'e', n: 'F', f: ['title'], s: ['E', 'F'] }], more: undefined, p: { 'events/e/title': { o: 'E', n: 'F' } } });
 assert.equal(at({ 'events/e/title': 'E' }), null); assert.equal(at({ 'scenes/s/status': 'done', 'scenes/s/answer': 'yes' }).items[0].a, 'end');
 assert.equal(at({ hostUid: 'b', 'managers/a': true, 'managers/b': null }).items.length, 1);
+// pictures and videos get a line of their own kind; the log of a finished Scene counts
+const pic = at({ 'codex/c/media/x': { type: 'video', url: 'https://a' } }); assert.deepEqual(pic.items, [{ t: 'entry', a: 'media', id: 'c', n: 'C', x: 'video' }]); assert.ok(!quiet(pic)); assert.equal(at({ 'codex/c/media/m': null }).items[0].a, 'unmedia'); assert.deepEqual(applyPatch(applyPatch(g, { 'codex/c/media/m': null }), restore(applyPatch(g, { 'codex/c/media/m': null }), at({ 'codex/c/media/m': null }).p).patch), g);
+const over = { ...g, scenes: { s: { ...g.scenes.s, status: 'done', log: { l: { t: 'a' } } } } }, cor = at({ 'scenes/s/log/l/t': 'b' }, over); assert.equal(cor.items[0].a, 'log'); assert.deepEqual(applyPatch(applyPatch(over, { 'scenes/s/log/l/t': 'b' }), restore(applyPatch(over, { 'scenes/s/log/l/t': 'b' }), cor.p).patch), over);
 // typing
 const one = at({ 'events/e/title': 'Ex' }), two = diff(applyPatch(g, { 'events/e/title': 'Ex' }), { 'events/e/title': 'Exa' }), m = merge(one, two);
 assert.ok(quiet(one)); assert.deepEqual(m.p, { 'events/e/title': { o: 'E', n: 'Exa' } }); assert.deepEqual(m.items[0].s, ['E', 'Exa']); assert.equal(merge(one, at({ 'events/e/desc': 'x' })), null);

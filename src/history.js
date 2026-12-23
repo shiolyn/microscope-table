@@ -21,7 +21,13 @@ export function diff(g, patch) {
       if (!b) items.push({ t, a: 'add', id: k, n: nameOf(t, a), ...(a.side && { x: a.side }), ...(a.kind === 'dictated' && { x: 'dictated' }) });
       else if (!a) { items.push({ t, a: 'del', id: k, n: nameOf(t, b), ...(b.side && { x: b.side }) }); put(at, b); }
       else {
-        const f = Object.keys({ ...b, ...a }).filter(x => !SKIP[root]?.includes(x) && !same(b[x], a[x])), ended = t === 'scene' && isLiveScene(b) && !isLiveScene(a);
+        if (root === 'codex') for (const m of new Set([...Object.keys(b.media || {}), ...Object.keys(a.media || {})])) { // one line per picture or video
+          const x = b.media?.[m], y = a.media?.[m]; if (!!x === !!y) continue; put(`${at}/media/${m}`, x, y); items.push({ t, a: y ? 'media' : 'unmedia', id: k, n: nameOf(t, a), x: (y || x).type });
+        }
+        if (t === 'scene' && !isLiveScene(b) && !isLiveScene(a)) { // the log of a finished Scene is part of the history
+          const ls = Object.keys({ ...b.log, ...a.log }).filter(x => !same(b.log?.[x], a.log?.[x])); ls.forEach(x => put(`${at}/log/${x}`, b.log?.[x], a.log?.[x])); if (ls.length) items.push({ t, a: 'log', id: k, n: nameOf(t, a) });
+        }
+        const f = Object.keys({ ...b, ...a }).filter(x => !SKIP[root]?.includes(x) && !(root === 'codex' && x === 'media') && !same(b[x], a[x])), ended = t === 'scene' && isLiveScene(b) && !isLiveScene(a);
         if (!f.length && !ended) continue; f.forEach(x => put(at + '/' + x, b[x], a[x]));
         const s = f.length === 1 && !BIG.has(f[0]) && [b[f[0]], a[f[0]]].every(v => v == null || typeof v === 'string') ? [clip(b[f[0]], 110), clip(a[f[0]], 110)] : null;
         items.push({ t, a: ended ? 'end' : 'edit', id: k, n: nameOf(t, a) || nameOf(t, b), f, ...(s && !ended && { s }) });
