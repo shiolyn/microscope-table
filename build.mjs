@@ -8,6 +8,6 @@ const fonts = [face('barlow', 0, 'Barlow', 400), face('barlow', 0, 'Barlow', 500
 const out = await build({ entryPoints: ['src/main.jsx'], bundle: true, minify: true, write: false, format: 'iife', target: 'es2020', jsx: 'automatic', jsxImportSource: 'preact', charset: 'utf8', legalComments: 'none', alias: { react: 'preact/compat' }, logLevel: 'info' });
 const css = await build({ entryPoints: ['src/styles.css'], minify: true, write: false, target: 'es2022' });
 const html = r('src/index.html', 'utf8').replace('/*FONTS*/', () => fonts).replace('/*CSS*/', () => css.outputFiles[0].text).replace('/*JS*/', () => out.outputFiles[0].text.replace(/<\/script/gi, '<\\/script'));
-mkdirSync('public', { recursive: true }); w('public/index.html', html);
+mkdirSync('public', { recursive: true }); w('public/index.html', html); w('public/sw.js', r('src/sw.js'));
 console.log('public/index.html', Math.round(html.length / 1024) + ' KB');
 try { writeConfig(); } catch (e) { console.error(e.message); process.exit(1); }

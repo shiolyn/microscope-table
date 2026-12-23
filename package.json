@@ -1,11 +1,11 @@
 {
   "name": "microscope-table",
-  "version": "2.0.0-stage1",
+  "version": "2.0.0-stage2a",
   "description": "A shared table for playing Microscope, solo or with friends",
   "scripts": {
     "build": "node build.mjs",
     "rules": "node rules/build-rules.mjs",
-    "test": "node tests/unit.mjs && node tests/rules.local.mjs",
+    "test": "node tests/unit.mjs && node tests/history.mjs && node tests/rules.local.mjs",
     "test:rules": "npx -y firebase-tools@16 emulators:exec --only database --project demo-microscope \"node tests/rules.emulator.mjs\""
   },
   "dependencies": {

@@ -33,5 +33,10 @@ If `database.rules.json` changed in an update, paste it into the Rules tab again
 - Unfinished cards are not sent to anyone. Votes and private notes are readable by their owner only. Votes open when everyone has voted, or when the table opens them early.
 - The database enforces all of this, not only the page. The one exception: the owner of the Firebase project can see everything in the console.
 
+## Files, changes and playing without a connection
+- **Latest changes** lists who changed what and when, with the old and the new text. The host can bring old versions and deleted cards back. The last 1000 changes and the last 20 versions of every article are kept. Lines cannot be edited or forged, but a player with a changed copy of the page could leave some out.
+- A **game file** (Export) holds one history and can be shared. A **transfer file** (home page) holds the player: seats, host rights and all solo histories. Never share it.
+- Without a connection a table opens as this device last saw it, for reading only.
+
 ## For developers
-`npm ci`, then `npm run build`, `npm test`, `npm run test:rules` (needs Java 21). The rules are generated: edit `rules/build-rules.mjs` and run `npm run rules`. `deploy.bat` is an alternative that uses Firebase Hosting instead of GitHub Pages.
+`npm ci`, then `npm run build`, `npm test`, `npm run test:rules` (needs Java 25). The rules are generated: edit `rules/build-rules.mjs` and run `npm run rules`. `deploy.bat` is an alternative that uses Firebase Hosting instead of GitHub Pages.

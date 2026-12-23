@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { Microscope, Share2, Download, BookOpen, Settings, Star, ChevronLeft, ChevronRight, Hand, MousePointer2, RectangleVertical, RectangleHorizontal, Clapperboard, Pencil, MoveUpRight, Type, StickyNote, Crown, MessageCircle, X, Send, RotateCcw, RotateCw, ArrowLeftRight, Dices, Undo2, Redo2, Info, Check, Copy, Menu, Home as HomeIcon, Plus, PanelLeft, WifiOff, UserMinus, Printer, FileText, FileJson, GripHorizontal, Lock, Power } from 'lucide-preact';
+import { Microscope, Share2, Download, BookOpen, Settings, Star, ChevronLeft, ChevronRight, Hand, MousePointer2, RectangleVertical, RectangleHorizontal, Clapperboard, Pencil, MoveUpRight, Type, StickyNote, Crown, MessageCircle, X, Send, RotateCcw, RotateCw, ArrowLeftRight, Dices, Undo2, Redo2, Info, Check, Copy, Menu, Home as HomeIcon, Plus, PanelLeft, WifiOff, UserMinus, GripHorizontal, Lock, Power, History } from 'lucide-preact';
 import * as M from './model.js';
 import { ls, siteUrl } from './store.js';
 import { useT, Tone, Avatar, Who, Dots, Seg, Chips, Field, Text, LiveText, Modal, TonePick, AddLine, ThemeIcon, toast, ask, liveMap, isTyping, KIND, plural, useDrag } from './core.jsx';
@@ -7,13 +7,15 @@ import { HoverCard, RichView, openEntry } from './rich.jsx';
 import { Canvas } from './canvas.jsx';
 import { Timeline } from './timeline.jsx';
 import { Codex } from './codex.jsx';
+import { Export } from './files.jsx';
+import { Changes } from './changes.jsx';
 import { Stage, ScenePanel, sceneStatus, useScene } from './scene.jsx';
 import { CardForm, SceneForm, EditForm, Inspector, FocusForm, LegacyForm, openForm } from './forms.jsx';
 
 // ---------- header ----------
 function Header({ theme, flip }) {
   const { store, ui, leave } = useT(), g = store.game, S = ui.s, [menu, setMenu] = useState(false);
-  const acts = [['share', store.kind === 'cloud' ? 'Invite friends' : 'About this history', Share2], ['export', 'Export', Download], ['rules', 'Rules at a glance', BookOpen]];
+  const acts = [['share', store.kind === 'cloud' ? 'Invite friends' : 'About this history', Share2], ['changes', 'Latest changes', History], ['export', 'Export', Download], ['rules', 'Rules at a glance', BookOpen]];
   const unseen = M.activeScene(g) && S.level !== 'stage';
   const go = v => ui.set({ view: v, ...(v !== 'canvas' ? { level: S.level === 'stage' ? 'chronicle' : S.level } : {}) });
   return <>
@@ -26,7 +28,7 @@ function Header({ theme, flip }) {
       </nav>
     </div>
     <div class={'panel topacts' + (menu ? ' open' : '')}><button class="icon menu-t" aria-label="Menu" aria-expanded={menu} onClick={() => setMenu(!menu)}>{menu ? <X /> : <Menu />}</button>
-      <div class="acts" onClick={() => setMenu(false)}><button class="icon only-s" onClick={leave}><HomeIcon /><span>All histories</span></button>{acts.map(([k, l, I]) => <button class="icon" key={k} aria-label={l} title={l} onClick={() => ui.set({ dlg: k })}><I /><span>{l}</span></button>)}<button class="icon" aria-label={theme === 'dark' ? 'Light theme' : 'Dark theme'} title={theme === 'dark' ? 'Light theme' : 'Dark theme'} onClick={flip}><ThemeIcon t={theme} /><span>{theme === 'dark' ? 'Light theme' : 'Dark theme'}</span></button><button class="icon" aria-label="Settings" title="Settings" onClick={() => ui.set({ dlg: 'settings' })}><Settings /><span>Settings</span></button></div></div>
+      <div class="acts" onClick={() => setMenu(false)}><button class="icon only-s" onClick={leave}><HomeIcon /><span>All histories</span></button>{acts.map(([k, l, I]) => <button class="icon" key={k} aria-label={l} title={l} onClick={() => ui.set({ dlg: k })}><I /><span>{l}</span>{k === 'changes' && store.fresh > 0 && <i class="badge" title="New since your last visit">{store.fresh > 99 ? '99+' : store.fresh}</i>}</button>)}<button class="icon" aria-label={theme === 'dark' ? 'Light theme' : 'Dark theme'} title={theme === 'dark' ? 'Light theme' : 'Dark theme'} onClick={flip}><ThemeIcon t={theme} /><span>{theme === 'dark' ? 'Light theme' : 'Dark theme'}</span></button><button class="icon" aria-label="Settings" title="Settings" onClick={() => ui.set({ dlg: 'settings' })}><Settings /><span>Settings</span></button></div></div>
   </>;
 }
 
@@ -81,6 +83,7 @@ const WORD = { period: 'a Period', event: 'an Event', scene: 'a Scene', focus: '
 export function actText(g, a) { if (!a) return null; return a.k === 'write' ? `is writing ${WORD[a.kind]}` : a.k === 'edit' ? `is editing ${M.cardName(M.cardOf(g, a.id))}` : a.k === 'cast' ? 'is choosing a character' : a.k === 'thought' ? 'is writing a thought' : a.k === 'line' ? 'is writing in the Scene' : a.k === 'chat' ? 'is typing in chat' : null; }
 function Now() {
   const t = useT(), { store, ui } = t, g = store.game, S = ui.s, me = store.pid;
+  if (store.stale) return null;
   if (store.kind === 'cloud' && !store.live) return <div class="panel now" role="status"><Lock /><span>{store.runs ? 'No session is running. The cards are read-only.' : 'Read-only until the host starts a session.'}</span>{store.runs && <button class="btn mini primary" onClick={() => store.startSession()}>Start session</button>}</div>;
   if (g.phase !== 'play') return null;
   const sc = M.activeScene(g), a = M.actorId(g), my = a === me, p = g.players?.[a], turn = g.turn, made = M.madeList(g), seq = M.sequence(g)[turn.i || 0], solo = M.isSolo(g), Btn = (l, f, pri = true) => <button key={l} class={'btn mini ' + (pri ? 'primary' : '')} onClick={f}>{l}</button>;
@@ -159,17 +162,11 @@ function Oracle() {
 
 // ---------- dialogs ----------
 const copy = async t => { try { await navigator.clipboard.writeText(t); toast('Copied.'); } catch { toast('Select the text and copy it by hand.'); } };
-const file = (name, text, type) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
 export const inviteUrl = code => siteUrl() + '#/t/' + code;
 function Share() {
   const { store, ui } = useT(), g = store.game, close = () => ui.set({ dlg: null }), code = g.invite, url = inviteUrl(code), local = /^(file:|http:\/\/(localhost|127))/.test(url);
   if (store.kind === 'local') return <Modal title="A solo history" onClose={close}><p>This history lives in this browser. Nobody else can see it.</p><p>To move it to another device, export it as a file and open that file there. To play with friends, start a new shared table from the home page.</p><div class="row end"><button class="btn" onClick={() => ui.set({ dlg: 'export' })}><Download />Export</button></div></Modal>;
   return <Modal title="Invite friends" onClose={close}><Field label="Invite link"><div class="row tight"><input readOnly value={url} onFocus={e => e.currentTarget.select()} /><button class="btn primary" onClick={() => copy(url)}><Copy />Copy</button></div></Field><Field label="Or the table code"><div class="row tight"><input readOnly class="code" value={code} onFocus={e => e.currentTarget.select()} /><button class="btn" onClick={() => copy(code)}><Copy />Copy</button></div></Field>{local && <p class="note"><Info />This page is running on your own computer, so the link will not open for others. Put the site online first, or have them enter the code on their own copy.</p>}<p class="hint">Anyone with the link can sit down or watch. Three or four players works best, five is the most.</p>{store.isHost && <div class="row"><button class="btn" onClick={async () => { if (await ask({ title: 'Replace the invitation?', lines: ['The old link and code stop working. Everybody who is already here stays.'], yes: 'Make a new one' })) { await store.renewInvite(); toast('New invitation ready.'); } }}>Make a new link</button></div>}</Modal>;
-}
-function Export() {
-  const { store, ui } = useT(), g = store.game, close = () => ui.set({ dlg: null }), base = (M.fold(g.bigPicture || 'history').replace(/[^a-z0-9]+/g, '-').slice(0, 50) || 'history').replace(/^-|-$/g, '');
-  const json = async () => { const media = {}; for (const e of M.vals(g.codex)) for (const m of M.vals(e.media)) if (m.type === 'image') media[m.id] = await store.getMedia(m.id).catch(() => null); file(base + '.microscope.json', JSON.stringify({ app: 'microscope-table', v: 1, game: { ...g, chat: null }, media }), 'application/json'); };
-  return <Modal title="Export" onClose={close}><div class="choices"><button onClick={json}><FileJson /><span><b>Full copy</b><small>Everything, images included. Open it again from the home page.</small></span></button><button onClick={() => file(base + '.md', M.toMarkdown(g), 'text/markdown')}><FileText /><span><b>Readable text</b><small>The history from start to end, as Markdown.</small></span></button><button onClick={() => { close(); setTimeout(() => print(), 150); }}><Printer /><span><b>Print or save as PDF</b><small>A clean page of the whole history.</small></span></button></div></Modal>;
 }
 function Rules() {
   const { ui } = useT();
@@ -185,17 +182,18 @@ function Rules() {
 function SettingsDlg() {
   const { store, ui, leave } = useT(), g = store.game, s = g.settings || {}, me = store.me, solo = M.isSolo(g), set = (k, v) => store.commit({ ['settings/' + k]: v }, { undo: false }), host = !!store.isHost, st = M.seats(g), watchers = Object.entries(g.members || {}).filter(([, m]) => m.role === 'watcher').map(([u]) => u);
   const remove = async (id, name) => { if (await ask({ title: `Remove ${name} from the table?`, lines: ['They can no longer open it, and the invitation is replaced. Everybody else stays. Their cards stay in the history.'], yes: 'Remove', danger: true })) { await store.kick(id); toast(`${name} was removed. The old invite link no longer works.`); } };
+  const crown = async (id, name) => { if (await ask({ title: `Make ${name} the host?`, lines: [`${name} can then remove people, replace the invitation, bring old versions back and delete the table. You stay as a player and may still run sessions.`, 'Only the new host can give it back.'], yes: 'Make host', danger: true })) { if ((await store.giveHost(id)) !== false) toast(`${name} is the host now.`); } };
   return <Modal title="Settings" onClose={() => ui.set({ dlg: null })}>
     {me && <><h3>You</h3><div class="two"><Field label="Name"><LiveText value={me.name} maxLength={24} save={v => { if (v) { store.commit({ [`players/${me.id}/name`]: v }); ls.set('name', v); } }} /></Field><div class="field"><span class="lab">Color</span><div class="swatches">{M.PLAYER_COLORS.map(c => { const by = st.find(p => p.color === c && p.id !== me.id); return <button key={c} style={{ '--c': c }} class={me.color === c ? 'on' : ''} disabled={!!by} title={by ? `Taken by ${by.name}` : ''} aria-label={'Color ' + c} aria-pressed={me.color === c} onClick={() => store.commit({ [`players/${me.id}/color`]: c })} />; })}</div></div></div></>}
     <h3>This table</h3>
     <fieldset class="plainset" disabled={!solo && !store.runs}>{!solo && !store.runs && <p class="hint">Only the host and players who may run sessions change these.</p>}<div class="field"><span class="lab">When something breaks a rule</span><Seg label="Rule reminders" value={s.guide || 'guide'} onChange={v => set('guide', v)} options={[['guide', 'Remind me'], ['strict', 'Do not allow it'], ['off', 'Stay quiet']]} /></div>
     {solo ? <><label class="range"><span>Turns in each Focus: {s.soloTurns || 3}</span><input type="range" min="1" max="6" value={s.soloTurns || 3} onChange={e => set('soloTurns', +e.currentTarget.value)} /></label><label class="range"><span>Legacies you can keep: {s.legacyCap || 3}</span><input type="range" min="1" max="6" value={s.legacyCap || 3} onChange={e => set('legacyCap', +e.currentTarget.value)} /></label></> : <><label class="check"><input type="checkbox" checked={!!s.oracle} onChange={e => set('oracle', e.currentTarget.checked)} />Show the Oracle (dice and ideas) at this table</label><label class="check"><input type="checkbox" checked={s.extendTwo !== false} onChange={e => set('extendTwo', e.currentTarget.checked)} />Longer rounds when only two people play</label></>}</fieldset>
     {!solo && <><h3>Players</h3><ul class="seatlist">{st.map((p, i) => <li key={p.id}><Avatar p={p} size={26} /><b>{p.name}</b><small>{[p.id === me?.id && 'you', g.hostUid === p.id && 'host', g.managers?.[p.id] && 'may run sessions'].filter(Boolean).join(', ')}</small><span class="grow" />{host && <button class="icon ghost" aria-label={`Move ${p.name} up`} title="Move up in the turn order" disabled={!i} onClick={() => store.commit({ [`players/${p.id}/ord`]: st[i - 1].ord, [`players/${st[i - 1].id}/ord`]: p.ord })}><ArrowLeftRight style={{ transform: 'rotate(90deg)' }} /></button>}
-      {host && p.id !== me?.id && <><label class="check slim"><input type="checkbox" checked={!!g.managers?.[p.id]} onChange={e => store.setManager(p.id, e.currentTarget.checked)} />May run sessions</label><button class="icon ghost danger" title="Remove from the table" aria-label={`Remove ${p.name}`} onClick={() => remove(p.id, p.name)}><UserMinus /></button></>}</li>)}</ul>
-      {watchers.length > 0 && <p class="hint">Watching: {watchers.length}{host && <> <button class="link" onClick={async () => { if (await ask({ title: 'Send all watchers away?', lines: ['They can come back with a new invitation only.'], yes: 'Send them away', danger: true })) for (const w of watchers) await store.kick(w); }}>Send them away</button></>}</p>}
+      {host && p.id !== me?.id && <><label class="check slim"><input type="checkbox" checked={!!g.managers?.[p.id]} onChange={e => store.setManager(p.id, e.currentTarget.checked)} />May run sessions</label><button class="icon ghost" title="Make host" aria-label={`Make ${p.name} the host`} onClick={() => crown(p.id, p.name)}><Crown /></button><button class="icon ghost danger" title="Remove from the table" aria-label={`Remove ${p.name}`} onClick={() => remove(p.id, p.name)}><UserMinus /></button></>}</li>)}</ul>
+      {watchers.length > 0 && <p class="hint">Watching: {watchers.length}{host && <> <button class="link" onClick={async () => { if (await ask({ title: 'Send all watchers away?', lines: ['They can come back with a new invitation only.'], yes: 'Send them away', danger: true })) await store.clearWatchers(watchers); }}>Send them away</button></>}</p>}
       {host && M.has(g.banned) && <><h3>Blocked</h3><ul class="seatlist">{Object.keys(g.banned).map(u => <li key={u}><b>{g.players?.[u]?.name || 'A watcher'}</b><span class="grow" /><button class="btn mini" onClick={() => store.unban(u)}>Unblock</button></li>)}</ul></>}
       <h3>Session</h3><label class="range"><span>Ends by itself after {s.idleMin || 60} quiet minutes</span><input type="range" min="15" max="240" step="15" disabled={!store.runs} value={s.idleMin || 60} onChange={e => set('idleMin', +e.currentTarget.value)} /></label></>}
-    <h3>History</h3><div class="row"><button class="btn" onClick={leave}>Back to all histories</button>{store.kind === 'cloud' && store.runs && store.live && <button class="btn" onClick={async () => { if (await ask({ title: 'End the session?', lines: ['The cards become read-only until the next session. Worldbuilding stays open.', ...(g.phase === 'play' && g.turn?.step !== 'focus' ? ['The book suggests finishing the round and its Legacy phase first.'] : [])], yes: 'End session' })) { await store.endSession(); ui.set({ dlg: null, panel: null }); } }}><Power />End the session</button>}{store.kind === 'cloud' && host && <button class="btn danger" onClick={async () => { if (await ask({ title: 'Delete this table for everyone?', lines: ['The history, the codex and all images are erased. This cannot be undone.'], yes: 'Delete for everyone', danger: true })) { await store.destroy(); leave(true); } }}>Delete this table</button>}</div>
+    <h3>History</h3><div class="row"><button class="btn" onClick={leave}>Back to all histories</button>{store.kind === 'cloud' && store.runs && store.live && <button class="btn" onClick={async () => { if (await ask({ title: 'End the session?', lines: ['The cards become read-only until the next session. Worldbuilding stays open.', ...(g.phase === 'play' && g.turn?.step !== 'focus' ? ['The book suggests finishing the round and its Legacy phase first.'] : [])], yes: 'End session' })) { await store.endSession(); ui.set({ dlg: null, panel: null }); } }}><Power />End the session</button>}{store.kind === 'cloud' && host && <button class="btn danger" onClick={async () => { if (await ask({ title: 'Delete this table for everyone?', lines: ['The history, the codex and all images are erased. This cannot be undone.'], yes: 'Delete for everyone', danger: true })) { if (await store.destroy()) leave(); } }}>Delete this table</button>}</div>
   </Modal>;
 }
 export function Join() {
@@ -217,7 +215,7 @@ function PrintDoc() {
 
 export function Table({ theme, flip }) {
   const t = useT(), { store, ui } = t, g = store.game, S = ui.s, p = S.panel, act = g.activeScene, seen = useRef(act);
-  useEffect(() => { if (!store.pid && store.kind === 'cloud' && !S.watching && S.dlg !== 'join') ui.set({ dlg: 'join' }); }, [store.pid]);
+  useEffect(() => { if (!store.pid && !store.stale && store.kind === 'cloud' && !S.watching && S.dlg !== 'join') ui.set({ dlg: 'join' }); }, [store.pid, store.stale]);
   useEffect(() => { // a new Scene pulls everyone at the canvas onto the Stage, unless they are writing
     if (act && act !== seen.current && M.activeScene(g)?.maker !== store.pid) { if (S.view === 'canvas' && !p) ui.set({ level: 'stage', stageId: act }); else toast(`${g.players?.[M.activeScene(g)?.maker]?.name || 'Someone'} started a Scene.`, ['Go to Stage', () => ui.set({ view: 'canvas', level: 'stage', stageId: act, panel: null })]); } seen.current = act;
   }, [act]);
@@ -233,8 +231,8 @@ export function Table({ theme, flip }) {
     {dock}
     <div class="bottom">{S.view === 'canvas' && !stage && <Tools />}<div class="bmid"><DropOffer /><Now /><TurnBar /></div></div>
     {S.dlg === 'turns' && <Turns />}{S.chat && <Chat />}{S.oracle && <Oracle />}
-    {S.dlg === 'share' && <Share />}{S.dlg === 'export' && <Export />}{S.dlg === 'rules' && <Rules />}{S.dlg === 'settings' && <SettingsDlg />}{S.dlg === 'join' && !store.pid && <Join />}
-    {store.kind === 'cloud' && !store.connected && <div class="panel offline" role="status"><WifiOff />Connection lost. Your changes are sent when it returns.</div>}
+    {S.dlg === 'share' && <Share />}{S.dlg === 'export' && <Export />}{S.dlg === 'changes' && <Changes />}{S.dlg === 'rules' && <Rules />}{S.dlg === 'settings' && <SettingsDlg />}{S.dlg === 'join' && !store.pid && <Join />}
+    {store.stale ? store.waited && <div class="panel offline" role="status"><WifiOff />Offline. This is the table as this device last saw it, {new Date(store.savedAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}. You can read, not change.</div> : store.kind === 'cloud' && !store.connected && <div class="panel offline" role="status"><WifiOff />Connection lost. Your changes are sent when it returns.</div>}
     <PrintDoc /><HoverCard />
   </div>;
 }

@@ -115,7 +115,7 @@ export function ghosts(store) {
   return o;
 }
 export const isTyping = e => /^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName) || e.target?.isContentEditable;
-export const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+export const plural = (n, w, many = w + 's') => `${n} ${n === 1 ? w : many}`;
 export const KIND = { period: 'Period', event: 'Event', scene: 'Scene' };
 
 /** Small "are you sure" that opens right next to the button instead of covering the screen. */

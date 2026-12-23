@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { BookOpen, Search, Plus, X, Pencil, Link2, Trash2, Film, ArrowLeft, ArrowUp, Crosshair, Upload, FolderPlus, ImagePlus, Camera, FileText, Info } from 'lucide-preact';
+import { BookOpen, Search, Plus, X, Pencil, Link2, Trash2, Film, ArrowLeft, ArrowUp, Crosshair, Upload, FolderPlus, ImagePlus, Camera, FileText, Info, History } from 'lucide-preact';
 import * as M from './model.js';
 import { shrink, ls } from './store.js';
 import { useT, Tone, Seg, Field, Text, Chips, ask, toast, liveMap, Modal, Dots, AddLine, KIND, Sure } from './core.jsx';
@@ -9,7 +9,7 @@ import { Pic, Picker, Linked, RichView, RichEditor, openEntry, plain, words } fr
 const isLegacy = (g, e) => M.vals(g.legacies).find(l => M.fold(l.text) === M.fold(e.name));
 
 export function Codex() {
-  const t = useT(), { store, ui } = t, g = store.game, [q, setQ] = useState(''), cat = ui.s.cat || 'all', form = ui.s.codexForm, live = liveMap(store), all = M.vals(g.codex).sort((a, b) => a.name.localeCompare(b.name)), can = !!store.pid;
+  const t = useT(), { store, ui } = t, g = store.game, [q, setQ] = useState(''), cat = ui.s.cat || 'all', form = ui.s.codexForm, live = liveMap(store), all = M.vals(g.codex).sort((a, b) => a.name.localeCompare(b.name)), can = store.canWrite;
   const setForm = f => ui.set({ codexForm: f }), qq = M.fold(q.trim());
   const list = all.filter(e => (cat === 'all' || e.cat === cat) && (!qq || M.fold([e.name, e.aka, e.role, e.group, e.desc, plain(e.body), ...M.vals(e.traits).flatMap(x => [x.k, x.v])].join(' ')).includes(qq))), e = g.codex?.[ui.s.entry] ? { ...g.codex[ui.s.entry], id: ui.s.entry } : null;
   const cats = Object.keys(M.CATS).filter(k => cat === 'all' || k === cat), detail = e || form;
@@ -85,7 +85,7 @@ function EntryForm({ init, done }) {
 }
 
 function Detail({ e, live, edit }) {
-  const t = useT(), { store, ui } = t, g = store.game, [link, setLink] = useState(false), [write, setWrite] = useState(false), apps = useMemo(() => M.appearances(g, e), [g, e.id]), leg = isLegacy(g, e), can = !!store.pid, held = store.lockOf?.(e.id), busy = !!held || (live?.kind === 'edit' && store.act?.id !== e.id), draft = can && !write && ls.get(`art:${store.id}:${e.id}`) != null;
+  const t = useT(), { store, ui } = t, g = store.game, [link, setLink] = useState(false), [write, setWrite] = useState(false), apps = useMemo(() => M.appearances(g, e), [g, e.id]), leg = isLegacy(g, e), can = store.canWrite, held = store.lockOf?.(e.id), busy = !!held || (live?.kind === 'edit' && store.act?.id !== e.id), draft = can && !write && ls.get(`art:${store.id}:${e.id}`) != null;
   useEffect(() => { if (write) { store.setAct({ k: 'edit', id: e.id }); return () => store.setAct(null); } }, [write]);
   // connected by hand, or both on the same card, or one is named in the other's text
   const conn = useMemo(() => { const near = {}, own = [e.desc, plain(e.body), ...M.vals(e.traits).map(x => x.v)].join('\n'); apps.forEach(c => M.entriesOn(g, c).forEach(x => (near[x.id] = true))); return M.vals(g.codex).filter(x => x.id !== e.id && (e.with?.[x.id] || x.with?.[e.id] || near[x.id] || M.namesIn(own, x) || M.namesIn([x.desc, plain(x.body), ...M.vals(x.traits).map(y => y.v)].join('\n'), e))).sort((a, b) => a.name.localeCompare(b.name)); }, [g, e.id]);
@@ -99,7 +99,7 @@ function Detail({ e, live, edit }) {
     {busy && <p class="note">{held ? `${held.uid === store.uid ? 'You are' : (g.players?.[held.uid]?.name || 'Someone') + ' is'} editing${held.uid === store.uid ? ' this on another device' : ''}` : live.label}. You can edit once they are done.</p>}
     <h4>Description</h4><p class="pre">{e.desc ? <Linked t={e.desc} self={e.id} /> : <span class="hint">No description yet.</span>}</p>
     {traits.length > 0 && <><h4>Key traits</h4><dl class="traits">{traits.map(x => <div key={x.id}><dt>{x.k}</dt><dd><Linked t={x.v} self={e.id} /></dd></div>)}</dl></>}
-    <div class="arthead"><h4>Article</h4>{!write && n > 0 && <small>{n} {n === 1 ? 'word' : 'words'}</small>}<span class="grow" />{can && !write && (e.body || draft) && <button class="btn mini" disabled={busy} onClick={() => setWrite(true)}><Pencil />{draft ? 'Continue writing' : 'Edit article'}</button>}</div>
+    <div class="arthead"><h4>Article</h4>{!write && n > 0 && <small>{n} {n === 1 ? 'word' : 'words'}</small>}<span class="grow" />{!write && e.body && <button class="btn mini" onClick={() => ui.set({ dlg: 'changes', changesOf: e.id })}><History />Versions</button>}{can && !write && (e.body || draft) && <button class="btn mini" disabled={busy} onClick={() => setWrite(true)}><Pencil />{draft ? 'Continue writing' : 'Edit article'}</button>}</div>
     {write ? <RichEditor id={e.id} value={e.body} onClose={() => setWrite(false)} onSave={async h => { setWrite(false); if (h !== (e.body || null) && (await store.commit({ [`codex/${e.id}/body`]: h })) === false) return false; toast('Article saved.'); }} /> : e.body ? <RichView html={e.body} self={e.id} /> : can && !draft ? <button class="artempty" disabled={busy} onClick={() => setWrite(true)}><FileText /><span><b>Write the article</b>As long as you like. Names of other entries turn into links on their own.</span></button> : <p class="hint">{draft ? 'You have text here that is not saved yet.' : 'Nothing written yet.'}</p>}
   </article>
   <aside class="codex-side"><Media e={e} can={can} />
@@ -118,7 +118,7 @@ const yt = u => (String(u).match(/(?:youtu\.be\/|v=|shorts\/|embed\/)([\w-]{11})
 function Media({ e, can }) {
   const { store } = useT(), list = M.sorted(e.media, 'at'), [over, setOver] = useState(false), [busy, setBusy] = useState(false), [url, setUrl] = useState(false), [show, setShow] = useState(null), inp = useRef();
   const add = async files => { setBusy(true); for (const f of files) { if (!f.type.startsWith('image/')) { toast('Videos are added as links. Images can be dropped here.'); continue; } try { const id = M.rid(), data = await shrink(f), th = await shrink(f, 360, 0.7); await store.putMedia(id, data); await store.commit({ [`codex/${e.id}/media/${id}`]: { type: 'image', name: f.name.replace(/\.\w+$/, ''), th, at: Date.now() } }, { undo: false }); } catch (x) { toast(x.message || 'That image could not be added.'); } } setBusy(false); };
-  const rm = async m => { if (await ask({ title: 'Remove this from the entry?', yes: 'Remove', danger: true })) { store.commit({ [`codex/${e.id}/media/${m.id}`]: null }, { undo: false }); if (m.type === 'image') store.delMedia(m.id); } };
+  const rm = async m => { if (await ask({ title: 'Remove this from the entry?', yes: 'Remove', danger: true })) { store.commit({ [`codex/${e.id}/media/${m.id}`]: null }, { undo: false }); } };
   if (!can && !list.length) return null;
   return <section class="media"><header><h4>Media{list.length ? ` (${list.length})` : ''}</h4>{can && <button class="btn mini" onClick={() => setUrl(!url)}><Film />Video link</button>}</header>
     {url && <AddLine placeholder="https://" onAdd={u => { if (!/^https:\/\//.test(u)) return toast('The link has to start with https://'); store.commit({ [`codex/${e.id}/media/${M.rid()}`]: { type: 'video', url: u, name: yt(u) ? 'YouTube video' : new URL(u).hostname, at: Date.now() } }); setUrl(false); }} />}

@@ -71,8 +71,12 @@ const rules = {
   live: { $room: { '.read': member, '.write': all(host, gone), $kind: { $who: w(all(signed, "$who.beginsWith(auth.uid + '_')", any(gone, `${me}.exists()`))) } } },
   // One person per worldbuilding page. A lock that is not renewed runs out by itself.
   locks: { $room: { '.read': member, '.write': all(host, gone), $id: w(all(player, any(fresh, "data.child('uid').val() === auth.uid", `data.child('at').val() < now - ${LOCK_MS}`)), { '.validate': all("newData.child('uid').val() === auth.uid", "newData.child('at').val() === now") }) } },
-  // Written once, never edited. Only the host can remove old entries.
-  history: { $room: { '.read': member, '.write': all(host, gone), '.indexOn': ['at'], $id: w(any(all(player, fresh), all(host, gone)), { '.validate': all("newData.child('by').val() === auth.uid", "newData.child('at').val() === now") }) } },
+  // Written once, never edited. Only the host can remove old entries, or add the marked ones that come with a game file.
+  ...Object.fromEntries([['history', 'i', 60000], ['details', 'p', 9000000]].map(([k, f, n]) => {
+    const own = all("newData.child('by').val() === auth.uid", "newData.child('at').val() === now", "!newData.child('old').exists()"), old = all(host, "newData.child('old').val() === true", "newData.child('at').isNumber()", "newData.child('at').val() <= now", "newData.child('by').isString()");
+    const each = w(any(all(player, fresh), all(host, gone)), { '.validate': all(any(own, old), `newData.child('${f}').isString()`, `newData.child('${f}').val().length < ${n}`) });
+    return [k, { $room: k === 'history' ? { '.read': member, '.write': all(host, gone), '.indexOn': ['at'], $id: each } : { '.write': all(host, gone), $id: { '.read': member, ...each } } }];
+  })),
   media: { $room: { '.write': all(host, gone), $id: { '.read': member, '.write': player, '.validate': 'newData.isString() && newData.val().length < 1500000' } } },
   // A player's own list of tables, so a recovery code brings the list along.
   users: { $uid: { '.read': all(signed, 'auth.uid === $uid'), '.write': all(signed, 'auth.uid === $uid') } },

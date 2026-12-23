@@ -14,14 +14,14 @@ const base = (session, more = {}) => ({
   invites: { [CODE]: { room: 'R' } },
   ballots: { R: { P: { cem: { v: { host: 3 } } } } }, private: { R: { cem: { n: { t: 'secret' } } } },
   locks: { R: { i: { uid: 'cem', at: ago(0) }, v: { uid: 'cem', at: ago(2) } } },
-  history: { R: { h1: { by: 'cem', at: ago(5), what: 'x' } } }, media: { R: { m1: 'data:x' } }, users: { cem: { rooms: { R: { title: 'x' } } } },
+  history: { R: { h1: { by: 'cem', at: ago(5), i: '[]' } } }, details: { R: { h1: { by: 'cem', at: ago(5), p: '{}' } } }, media: { R: { m1: 'data:x' } }, users: { cem: { rooms: { R: { title: 'x' } } } },
 });
 export const open = base({ open: true, by: 'host', lastAt: ago(3) });
 export const closed = base({ open: false, by: 'host', lastAt: ago(3) });
 export const idle = base({ open: true, by: 'host', lastAt: ago(61) });
 const revealed = base({ open: true, by: 'host', lastAt: ago(3) }, { push: { id: 'P', scene: 's1', revealed: true } });
 const fresh = (uid, x = {}) => ({ v: 2, mode: 'table', hostUid: uid, invite: OLD, settings: { idleMin: 60 }, session: { open: true, by: uid, lastAt: STAMP }, members: { [uid]: { role: 'player', via: 'host' } }, players: { [uid]: { name: 'N', ord: 1 } }, ...x });
-const card = { ord: 7, title: 'new' }, ev = { ord: 7, period: 'p1', title: 'new' }, sc = { ord: 7, event: 'e1', question: 'new' }, hist = by => ({ by, at: STAMP, what: 'y' });
+const card = { ord: 7, title: 'new' }, ev = { ord: 7, period: 'p1', title: 'new' }, sc = { ord: 7, event: 'e1', question: 'new' }, hist = (by, x) => ({ by, at: STAMP, i: '[]', ...x }), det = by => ({ by, at: STAMP, p: '{}' }), was = { by: 'p1', at: ago(9000), i: '[]', old: true };
 
 // [description, state, who (null = signed out), 'read' | 'set' | 'update', path, value, allowed]
 export const cases = [
@@ -113,6 +113,8 @@ export const cases = [
   ['player cannot change the settings', open, 'cem', 'set', 'rooms/R/settings/mood', 7, false],
   ['the quiet time has limits', open, 'host', 'set', 'rooms/R/settings/idleMin', 99999, false],
   ['host deletes the table', closed, 'host', 'set', 'rooms/R', null, true],
+  ['host deletes the table with everything around it', closed, 'host', 'update', '', { 'rooms/R': null, 'media/R': null, 'ballots/R': null, 'history/R': null, 'details/R': null, 'locks/R': null, 'live/R': null, ['invites/' + CODE]: null, 'users/host/rooms/R': null }, true],
+  ['player cannot do that', open, 'cem', 'update', '', { 'rooms/R': null, 'history/R': null }, false],
   ['player cannot delete the table', open, 'cem', 'set', 'rooms/R', null, false],
   ['nobody can overwrite an existing table', open, 'str', 'set', 'rooms/R', fresh('str'), false],
   ['anyone can make a new table', open, 'str', 'set', 'rooms/N', fresh('str'), true],
@@ -135,6 +137,22 @@ export const cases = [
   ['not even by the host', open, 'host', 'set', 'history/R/h1', hist('host'), false],
   ['players cannot delete entries', open, 'cem', 'set', 'history/R/h1', null, false],
   ['host clears old entries', open, 'host', 'set', 'history/R/h1', null, true],
+  ['an entry needs its text', open, 'cem', 'set', 'history/R/h2', { by: 'cem', at: STAMP }, false],
+  ['watchers add no entries', open, 'wat', 'set', 'history/R/h2', hist('wat'), false],
+  ['a change and its entry go together', open, 'cem', 'update', '', { 'rooms/R/periods/p1/title': 'z', 'rooms/R/session/lastAt': STAMP, 'history/R/h2': hist('cem', { d: true }), 'details/R/h2': det('cem') }, true],
+  ['without a session both are refused', closed, 'cem', 'update', '', { 'rooms/R/periods/p1/title': 'z', 'history/R/h2': hist('cem') }, false],
+  ['worldbuilding with its entry, no session', closed, 'cem', 'update', '', { 'rooms/R/codex/i/desc': 'z', 'history/R/h2': hist('cem'), 'details/R/h2': det('cem') }, true],
+  ['members read old texts', closed, 'wat', 'read', 'details/R/h1', , true],
+  ['strangers do not', open, 'str', 'read', 'details/R/h1', , false],
+  ['old texts cannot be rewritten', open, 'cem', 'set', 'details/R/h1', det('cem'), false],
+  ['players cannot delete old texts', open, 'elif', 'set', 'details/R/h1', null, false],
+  ['host clears old texts', closed, 'host', 'set', 'details/R/h1', null, true],
+  ['host adds marked entries from a file', closed, 'host', 'set', 'history/R/o1', was, true],
+  ['players cannot', open, 'cem', 'set', 'history/R/o1', was, false],
+  ['host cannot add unmarked entries for others', open, 'host', 'set', 'history/R/o1', { by: 'cem', at: ago(9), i: '[]' }, false],
+  ['host hands over and keeps the right to run sessions', open, 'host', 'update', '', { 'rooms/R/hostUid': 'cem', 'rooms/R/managers/host': true, 'rooms/R/managers/cem': null, 'history/R/h2': hist('host') }, true],
+  ['player cannot hand over', open, 'cem', 'update', '', { 'rooms/R/hostUid': 'cem', 'rooms/R/managers/host': true }, false],
+  ['host removes a player with an entry', open, 'host', 'update', '', { 'rooms/R/members/cem': null, 'rooms/R/banned/cem': STAMP, 'rooms/R/players/cem/left': true, 'history/R/h2': hist('host') }, true],
   ['player chats without a session', closed, 'cem', 'set', 'rooms/R/chat/c', { by: 'cem', t: 'hi', at: 1 }, true],
   ['not in the name of another ', closed, 'cem', 'set', 'rooms/R/chat/c', { by: 'elif', t: 'hi', at: 1 }, false],
   ['watchers do not chat', open, 'wat', 'set', 'rooms/R/chat/c', { by: 'wat', t: 'hi', at: 1 }, false],

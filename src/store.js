@@ -1,58 +1,45 @@
 // State container with two back ends: this browser (solo) or Firebase Realtime Database (shared table).
 import { rid, vals, roomCode, sessionLive, touchesPlay } from './model.js';
 import { signIn, useCode, renewCode } from './identity.js';
+import { getPath, tidy, applyPatch } from './tree.js';
+import { diff, merge, quiet, overflow, lostMedia, restore } from './history.js';
 
 // ---------- small helpers ----------
 export const ls = {
   get(k, f = null) { try { const v = localStorage.getItem('mscope:' + k); return v == null ? f : JSON.parse(v); } catch { return f; } },
   set(k, v) { try { v == null ? localStorage.removeItem('mscope:' + k) : localStorage.setItem('mscope:' + k, JSON.stringify(v)); } catch { /* storage blocked: keep going */ } },
 };
-export function getPath(o, path) { return path.split('/').reduce((x, k) => (x == null ? x : x[k]), o); }
-const isEmpty = v => v == null || (typeof v === 'object' && Object.keys(v).length === 0);
-/** Same shape Firebase would store: no undefined, no empty branches. */
-export function tidy(v) {
-  if (v === undefined || v === null) return null;
-  if (typeof v !== 'object') return v;
-  const o = {}; for (const k in v) { const x = tidy(v[k]); if (x !== null) o[k] = x; }
-  return isEmpty(o) ? null : o;
-}
-export function applyPatch(root, patch) {
-  let out = { ...root };
-  for (const path in patch) {
-    const keys = path.split('/'), v = tidy(patch[path]), trail = [];
-    let node = out;
-    for (let i = 0; i < keys.length - 1; i++) { trail.push(node); node[keys[i]] = { ...(node[keys[i]] || {}) }; node = node[keys[i]]; }
-    const last = keys[keys.length - 1];
-    if (v === null) { delete node[last]; for (let i = trail.length - 1; i >= 0; i--) if (isEmpty(trail[i][keys[i]])) delete trail[i][keys[i]]; } else node[last] = v;
-  }
-  return out;
-}
-
 // ---------- IndexedDB (falls back to memory when blocked) ----------
-let dbp; const mem = { games: new Map(), media: new Map() };
-const idb = () => (dbp ||= new Promise(res => {
+// Two databases, because adding a store to an open one is blocked by every other tab that has it open.
+const DB = { games: 'microscope-table', media: 'microscope-table', log: 'microscope-extra', rooms: 'microscope-extra' };
+const dbs = {}, mem = { games: new Map(), media: new Map(), log: new Map(), rooms: new Map() };
+const idb = store => (dbs[DB[store]] ||= new Promise(res => {
   try {
-    const r = indexedDB.open('microscope-table', 1);
-    r.onupgradeneeded = () => { r.result.createObjectStore('games'); r.result.createObjectStore('media'); };
+    const r = indexedDB.open(DB[store], 1);
+    r.onupgradeneeded = () => { for (const k in DB) if (DB[k] === DB[store]) r.result.createObjectStore(k); };
     r.onsuccess = () => res(r.result); r.onerror = () => res(null); r.onblocked = () => res(null);
   } catch { res(null); }
 }));
 async function kv(store, mode, fn) {
-  const db = await idb(); if (!db) return null;
+  const db = await idb(store); if (!db) return null;
   return new Promise((res, rej) => { const t = db.transaction(store, mode), q = fn(t.objectStore(store)); t.oncomplete = () => res(q?.result ?? null); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error); });
 }
 export const disk = {
-  async ok() { return !!(await idb()); },
-  async get(s, k) { return (await idb()) ? kv(s, 'readonly', o => o.get(k)) : mem[s].get(k) ?? null; },
-  async set(s, k, v) { return (await idb()) ? kv(s, 'readwrite', o => o.put(v, k)) : void mem[s].set(k, v); },
-  async del(s, k) { return (await idb()) ? kv(s, 'readwrite', o => o.delete(k)) : void mem[s].delete(k); },
-  async all(s) { return (await idb()) ? (await kv(s, 'readonly', o => o.getAll())) || [] : [...mem[s].values()]; },
+  async ok() { return !!(await idb('games')); },
+  async get(s, k) { return (await idb(s)) ? kv(s, 'readonly', o => o.get(k)) : mem[s].get(k) ?? null; },
+  async set(s, k, v) { return (await idb(s)) ? kv(s, 'readwrite', o => o.put(v, k)) : void mem[s].set(k, v); },
+  async del(s, k) { return (await idb(s)) ? kv(s, 'readwrite', o => o.delete(k)) : void mem[s].delete(k); },
+  async all(s) { return (await idb(s)) ? (await kv(s, 'readonly', o => o.getAll())) || [] : [...mem[s].values()]; },
 };
+const range = (s, pre, fn) => kv(s, 'readwrite', o => fn(o, IDBKeyRange.bound(pre, pre + '\uffff')));
+/** Everything whose key starts with a prefix, in key order. */
+export const under = async (s, pre) => ((await idb(s)) ? range(s, pre, (o, r) => o.getAll(r)) : [...mem[s]].filter(([k]) => k.startsWith(pre)).sort(([a], [b]) => (a < b ? -1 : 1)).map(([, v]) => v));
+export const dropUnder = async (s, pre) => { if (await idb(s)) await range(s, pre, (o, r) => o.delete(r)); else for (const k of [...mem[s].keys()]) if (k.startsWith(pre)) mem[s].delete(k); };
 export const localGames = async () => (await disk.all('games')).sort((a, b) => b.updatedAt - a.updatedAt);
 
 // ---------- base store ----------
 class Base {
-  constructor(id) { this.id = id; this.game = null; this.status = 'loading'; this.peers = {}; this.cursors = {}; this.mine = {}; this.subs = new Set(); this.cursorSubs = new Set(); this.undos = []; this.redos = []; this.act = null; }
+  constructor(id) { this.id = id; this.game = null; this.status = 'loading'; this.peers = {}; this.cursors = {}; this.mine = {}; this.subs = new Set(); this.cursorSubs = new Set(); this.undos = []; this.redos = []; this.act = null; this.fresh = 0; this.since = 0; }
   sub(f) { this.subs.add(f); return () => this.subs.delete(f); }
   emit() { this.subs.forEach(f => f()); }
   get cid() { return this.uid; }
@@ -64,16 +51,30 @@ class Base {
   get isHost() { return true; }
   get live() { return true; }
   lockOf() { return null; }
+  /** May this device change anything at all? Not while it only shows a saved copy. */
+  get canWrite() { return !!this.pid && !this.stale; }
   get pid() { return this.game?.members?.[this.uid]?.pid || null; }
   get me() { return this.pid ? { ...this.game.players?.[this.pid], id: this.pid } : null; }
   inverse(patch) { const inv = {}; for (const p in patch) inv[p] = getPath(this.game, p) ?? null; return inv; }
-  commit(patch, { undo = true } = {}) {
+  commit(patch, { undo = true, back } = {}) {
     if (!this.allowed(patch)) return Promise.resolve(false);
     if (undo) { this.undos.push([this.inverse(patch), patch]); if (this.undos.length > 60) this.undos.shift(); this.redos = []; }
+    return this.put(patch, back);
+  }
+  // ----- the list of changes -----
+  /** Saves a patch together with its line in the list of changes. Typing is gathered for a few seconds first. */
+  put(patch, back) {
+    const e = diff(this.game, patch); if (!e) return this.write(patch); if (back) e.items.forEach(i => (i.back = true));
+    if (back || !quiet(e)) { this.flushLog(); return this.write(patch, e); }
+    const m = this.typing && merge(this.typing, e); if (m) this.typing = m; else { this.flushLog(); this.typing = e; }
+    clearTimeout(this.typingT); const now = Date.now(); this.typingFrom ||= now; if (now - this.typingFrom > 60000) this.flushLog(); else this.typingT = setTimeout(() => this.flushLog(), 5000);
     return this.write(patch);
   }
-  undo() { const u = this.undos.at(-1); if (!u || !this.allowed(u[0])) return !!u; this.undos.pop(); this.redos.push([this.inverse(u[0]), u[0]]); this.write(u[0]); return true; }
-  redo() { const u = this.redos.at(-1); if (!u || !this.allowed(u[0])) return !!u; this.redos.pop(); this.undos.push([this.inverse(u[0]), u[0]]); this.write(u[0]); return true; }
+  flushLog() { clearTimeout(this.typingT); const e = this.typing; this.typing = null; this.typingFrom = 0; if (e && !e.none) this.addLog(e); }
+  /** Puts an old state back. Returns what stood in the way, if anything did. */
+  async bringBack(p) { const r = restore(this.game, p); if (r.needs.length || !Object.keys(r.patch).length) return r; r.done = (await this.commit(r.patch, { back: true })) !== false; return r; }
+  undo() { const u = this.undos.at(-1); if (!u || !this.allowed(u[0])) return !!u; this.undos.pop(); this.redos.push([this.inverse(u[0]), u[0]]); this.put(u[0]); return true; }
+  redo() { const u = this.redos.at(-1); if (!u || !this.allowed(u[0])) return !!u; this.redos.pop(); this.undos.push([this.inverse(u[0]), u[0]]); this.put(u[0]); return true; }
   setAct(act) { if (JSON.stringify(act) === JSON.stringify(this.act)) return; this.act = act; this.pushPresence(); this.emit(); }
   pushPresence() {} moveCursor() {} close() {}
 }
@@ -85,20 +86,30 @@ export class LocalStore extends Base {
     this.game = initial || (await disk.get('games', this.id))?.game || null;
     this.status = this.game ? 'ready' : 'missing';
     if (initial) await this.save(true);
-    this.flush = () => this.save(true);
+    this.flush = () => { this.flushLog(); this.save(true); };
+    if (this.game) setTimeout(() => this.tidyLog().catch(() => {}), 3000);
     addEventListener('pagehide', this.flush); document.addEventListener('visibilitychange', this.flush);
     this.emit();
   }
-  write(patch) { this.game = applyPatch(this.game, patch); this.emit(); clearTimeout(this.t); this.dirty = true; this.t = setTimeout(() => this.save(), 250); return Promise.resolve(); }
+  write(patch, e) { if (e) this.addLog(e); this.game = applyPatch(this.game, patch); this.emit(); clearTimeout(this.t); this.dirty = true; this.t = setTimeout(() => this.save(), 250); return Promise.resolve(); }
   async save(force) {
     if (!this.dirty && !force) return; if (!this.game) return; this.dirty = false;
     try { await disk.set('games', this.id, { id: this.id, updatedAt: Date.now(), game: this.game }); } catch (e) { this.error = 'This browser could not save the history. Export it before you close the page.'; this.emit(); }
   }
-  setPrivateNote(id, n) { return this.write({ ['notes/' + id]: n }); }
+  addLog(e) { const at = Date.now(), id = `${this.id}/${String(at).padStart(15, '0')}-${rid(4)}`; return disk.set('log', id, { id, by: this.pid, at, items: e.items, more: e.more, d: !!e.p, p: e.p }).then(() => this.onLog?.(), () => {}); }
+  async log() { return (await under('log', this.id + '/')).reverse(); }
+  watchLog(n, fn) { const f = () => this.log().then(l => fn(l.slice(0, n), l.length > n)); this.onLog = f; f(); return () => { this.onLog = null; }; }
+  async details(e) { return e.p || (await disk.get('log', e.id))?.p || null; }
+  async tidyLog() {
+    const { drop, slim } = overflow(await this.log());
+    for (const e of drop) { for (const m of e.p ? lostMedia(this.game, e.p) : []) await this.delMedia(m); await disk.del('log', e.id); }
+    for (const e of slim) if (e.p) await disk.set('log', e.id, { ...e, p: null });
+  }
+  setPrivateNote(id, n) { return this.commit({ ['notes/' + id]: n }); }
   putMedia(id, data) { return disk.set('media', this.id + '/' + id, data); }
   getMedia(id) { return disk.get('media', this.id + '/' + id); }
   delMedia(id) { return disk.del('media', this.id + '/' + id); }
-  close() { this.save(true); removeEventListener('pagehide', this.flush); document.removeEventListener('visibilitychange', this.flush); }
+  close() { this.flush(); removeEventListener('pagehide', this.flush); document.removeEventListener('visibilitychange', this.flush); }
 }
 
 // ---------- shared table ----------
@@ -112,21 +123,32 @@ export function firebase() {
     const c = conf(), { initializeApp } = await import('firebase/app'), D = await import('firebase/database'), A = await import('firebase/auth');
     const app = initializeApp(c), auth = A.initializeAuth(app, { persistence: [A.indexedDBLocalPersistence, A.browserLocalPersistence, A.inMemoryPersistence] });
     if (c.authEmulator) A.connectAuthEmulator(auth, c.authEmulator, { disableWarnings: true });
-    const domain = `${c.projectId}.firebaseapp.com`, user = await signIn(A, auth, domain), db = D.getDatabase(app);
-    return { D, db, uid: user.uid, useCode: t => useCode(A, auth, domain, t), renewCode: () => renewCode(A, auth, domain) };
+    if (c.webSocketsOnly) D.forceWebSockets(); // the test server speaks nothing else
+    const domain = `${c.projectId}.firebaseapp.com`, user = await signIn(A, auth, domain), db = D.getDatabase(app); ls.set('uid', user.uid);
+    return { D, db, uid: user.uid, useCode: t => useCode(A, auth, domain, t).then(u => { ls.set('uid', u.uid); ls.set('rooms', null); return u; }), renewCode: () => renewCode(A, auth, domain) };
   })().catch(e => { fb = null; throw e; }));
 }
 const NOW = { '.sv': 'timestamp' };
 export const DEVICE = (() => { let d = ls.get('device'); if (!d) ls.set('device', (d = rid(6))); return d + rid(3); })(); // a second tab counts as a second device
 
 // ----- the player's own list of tables; it follows the recovery code -----
+/** Resolves at once with a connection, else as soon as there is one. */
+const online = () => (navigator.onLine === false ? new Promise(r => addEventListener('online', () => r(), { once: true })) : Promise.resolve());
 export async function watchRooms(fn) {
-  const { D, db, uid } = await firebase();
-  return D.onValue(D.ref(db, 'users/' + uid + '/rooms'), s => { const l = vals(s.val()).sort((a, b) => b.at - a.at); ls.set('rooms', l); fn(l); });
+  await online(); const { D, db, uid } = await firebase();
+  return D.onValue(D.ref(db, 'users/' + uid + '/rooms'), s => { const l = vals(s.val()).filter(r => r.at).sort((a, b) => b.at - a.at); ls.set('rooms', l); fn(l); });
 }
 export async function forgetRoom(id) { const { D, db, uid } = await firebase(); await D.remove(D.ref(db, `users/${uid}/rooms/${id}`)); }
 
 /** Makes a table with a running session, then its invitation. */
+const pack = (e, by, at) => ({ line: { by, at, i: JSON.stringify(e.items), ...(e.more && { more: e.more }), ...(e.p && { d: true }) }, text: e.p && { by, at, p: JSON.stringify(e.p) } });
+const unpack = (id, v) => { let items = []; try { items = JSON.parse(v.i); } catch { /* written by a changed page */ } return { ...v, id, items: Array.isArray(items) ? items.filter(x => x && typeof x === 'object') : [] }; };
+/** Old lines that came with a game file. They are marked, because their names and dates are only as true as the file. */
+export async function importLog(room, list) {
+  const { D, db } = await firebase(); let part = {}, size = 0; const send = async () => { if (size) await D.update(D.ref(db), part); part = {}; size = 0; };
+  for (const e of list) { const id = rid(12), { line, text } = pack(e, e.by, e.at); part[`history/${room}/${id}`] = { ...line, old: true }; if (text) part[`details/${room}/${id}`] = { ...text, old: true }; size += line.i.length + (text?.p.length || 0) + 200; if (size > 1.5e6) await send(); }
+  await send();
+}
 export async function createRoom(make) {
   const { D, db, uid } = await firebase(), id = rid(20), code = roomCode();
   await D.set(D.ref(db, 'rooms/' + id), tidy({ ...make(uid), invite: code, session: { open: true, by: uid, openedAt: Date.now(), lastAt: NOW } }));
@@ -144,29 +166,42 @@ export async function acceptInvite(code) {
 }
 
 export class CloudStore extends Base {
+  // `stale` means the page shows the copy this device saved, because the live table has not answered (yet).
   constructor(id) { super(id); this.kind = 'cloud'; this.connected = false; this.offs = []; this.skew = 0; this.locks = {}; }
-  path(p) { return this.f.D.ref(this.f.db, p); }
+  path(p) { return p ? this.f.D.ref(this.f.db, p) : this.f.D.ref(this.f.db); }
   now() { return Date.now() + this.skew; }
   get cid() { return this.uid + '_' + DEVICE; }
   get pid() { const g = this.game; return g?.members?.[this.uid]?.role === 'player' && g.players?.[this.uid] && !g.players[this.uid].left ? this.uid : null; }
   get isHost() { return this.game?.hostUid === this.uid; }
   get runs() { return !!this.pid && (this.isHost || !!this.game?.managers?.[this.uid]); }
-  get live() { return !!this.game && sessionLive(this.game, this.now()); }
+  get live() { return !!this.game && !this.stale && sessionLive(this.game, this.now()); }
   get canPlay() { return !!this.pid && this.live; }
   allowed(patch) {
+    if (this.stale) return this.deny('You are offline. This is a saved copy, so nothing can be changed.');
     if (!this.pid) return this.deny('Take a seat first.');
     if (touchesPlay(patch) && !this.live) return this.deny('No session is running, so the cards are read-only.');
     return true;
   }
   deny(m) { this.error = m; this.emit(); return false; }
   async open() {
+    const c = await disk.get('rooms', this.id).catch(() => null);
+    if (c && c.uid === ls.get('uid')) { this.uid = c.uid; this.game = c.game; this.mine = c.mine || {}; this.stale = true; this.savedAt = c.at; this.status = 'ready'; this.emit(); setTimeout(() => { if (this.stale) { this.waited = true; this.emit(); } }, 4000); }
+    this.keep = () => { this.flushLog(); this.saveCopy(); };
+    for (const ev of ['pagehide', 'visibilitychange']) { const t = ev === 'pagehide' ? window : document; t.addEventListener(ev, this.keep); this.offs.push(() => t.removeEventListener(ev, this.keep)); }
+    const again = () => { if (!this.f) this.connect(); }; addEventListener('online', again); this.offs.push(() => removeEventListener('online', again));
+    return this.connect();
+  }
+  saveCopy() { clearTimeout(this.copyT); this.copyT = 0; if (this.stale || !this.game || this.gone || this.status !== 'ready') return; return disk.set('rooms', this.id, { id: this.id, uid: this.uid, at: Date.now(), game: this.game, mine: this.mine }).catch(() => {}); }
+  async connect() {
     try {
-      this.f = await firebase(); this.uid = this.f.uid; const { D } = this.f;
+      if (this.stale && navigator.onLine === false) { this.waited = true; this.emit(); await online(); }
+      const f = await firebase(); if (this.f || this.shut) return; this.f = f; this.uid = f.uid; const { D } = f;
       const listen = (p, fn, err) => this.offs.push(D.onValue(this.path(p), s => fn(s.val()), err || (() => {})));
-      const lost = () => { const had = !!this.game; this.game = null; this.status = 'denied'; this.error = had ? 'You are no longer at this table.' : 'You are not at this table. Ask for the current invite link.'; this.emit(); };
+      const lost = () => { const had = !!this.game; this.gone = true; this.stale = false; this.game = null; disk.del('rooms', this.id).catch(() => {}); this.status = 'denied'; this.error = had ? 'You are no longer at this table.' : 'You are not at this table. Ask for the current invite link.'; this.emit(); };
       listen('rooms/' + this.id, v => {
-        const was = this.pid; if (v && !v.members?.[this.uid]) return lost();
-        this.game = v; this.status = v ? 'ready' : 'missing'; if (this.pid !== was) this.pushPresence(); if (v) this.remember(); this.emit();
+        const was = this.stale ? null : this.pid; if (v && !v.members?.[this.uid]) return lost();
+        this.stale = false; this.game = v; this.status = v ? 'ready' : 'missing'; if (!v) { this.gone = true; disk.del('rooms', this.id).catch(() => {}); } else if (!this.copyT) { this.copyT = setTimeout(() => this.saveCopy(), this.copied ? 15000 : 1500); this.copied = true; }
+        if (this.pid !== was) this.pushPresence(); if (v) this.arrive(); this.emit();
       }, lost);
       const byKey = v => v || {};
       listen('live/' + this.id + '/p', v => { this.peers = byKey(v); this.emit(); });
@@ -183,33 +218,66 @@ export class CloudStore extends Base {
       // moving the mouse or typing while a session runs counts as activity, so long talks do not end it
       const awake = () => { if (!this.canPlay || this.now() - (this.lastAwake || 0) < 4 * 60000) return; this.lastAwake = this.now(); D.set(this.path(`rooms/${this.id}/session/lastAt`), NOW).catch(() => {}); };
       for (const ev of ['pointerdown', 'keydown']) { addEventListener(ev, awake); this.offs.push(() => removeEventListener(ev, awake)); }
-    } catch (e) { this.status = 'denied'; this.error = explain(e); this.emit(); }
+    } catch (e) { if (this.stale) { this.waited = true; this.emit(); return; } this.status = 'denied'; this.error = explain(e); this.emit(); }
+  }
+  /** Notes when this player was last here, then keeps the table in their list. */
+  arrive() {
+    if (this.arrived) return this.arrived === 2 && this.remember(); this.arrived = 1; const { D } = this.f, mine = `users/${this.uid}/rooms/${this.id}`;
+    D.get(this.path(mine)).then(async s => {
+      const v = s.val(); this.since = v?.seen || v?.at || 0; this.arrived = 2; this.remember(); D.onDisconnect(this.path(mine + '/seen')).set(NOW);
+      if (this.since) { const l = vals((await D.get(D.query(this.path('history/' + this.id), D.orderByChild('at'), D.startAt(this.since + 1), D.limitToLast(200)))).val()); this.fresh = l.filter(e => e.by !== this.uid).length; this.emit(); }
+      if (this.isHost) setTimeout(() => !this.shut && this.tidyLog().catch(() => {}), 8000);
+    }).catch(() => { this.arrived = 2; this.remember(); });
   }
   remember() {
     const t = this.game.bigPicture || '', role = this.pid ? 'player' : 'watcher', k = t + role; if (this.kept === k) return; this.kept = k;
     this.f.D.update(this.path(`users/${this.uid}/rooms/${this.id}`), { title: t, role, host: this.isHost, at: NOW }).catch(() => {});
   }
-  async write(patch) {
-    const p = {}; for (const k in patch) p[k] = tidy(patch[k]);
-    if (touchesPlay(patch)) p['session/lastAt'] = NOW;
-    try { await this.f.D.update(this.path('rooms/' + this.id), p); return true; } catch (e) { this.error = 'That change was not saved. ' + explain(e); this.emit(); return false; }
+  /** The change and its line in the list are saved together, or not at all. */
+  async write(patch, e) {
+    if (!this.f || this.stale) return this.deny('You are offline. This is a saved copy, so nothing can be changed.');
+    const p = {}, at = `rooms/${this.id}/`; for (const k in patch) p[at + k] = tidy(patch[k]);
+    if (touchesPlay(patch)) p[at + 'session/lastAt'] = NOW;
+    try { await this.f.D.update(this.path(''), { ...p, ...(e && !this.noLog && this.logPaths(e)) }); return true; } catch (x) {
+      // An older rules file knows no list of changes. Playing on matters more than the list.
+      if (e && !this.noLog && /permission/i.test(x.message)) try { await this.f.D.update(this.path(''), p); this.noLog = true; this.emit(); return true; } catch { /* refused for another reason */ }
+      this.error = 'That change was not saved. ' + explain(x); this.emit(); return false;
+    }
+  }
+  // ----- the list of changes -----
+  logPaths(e) { const id = rid(12), { line, text } = pack(e, this.uid, NOW); return { [`history/${this.id}/${id}`]: line, ...(text && { [`details/${this.id}/${id}`]: text }) }; }
+  addLog(e) { return this.f && this.pid && !this.gone ? this.f.D.update(this.path(''), this.logPaths(e)).catch(() => {}) : null; }
+  watchLog(n, fn) { if (!this.f) { fn(null); return () => {}; } const { D } = this.f; return D.onValue(D.query(this.path('history/' + this.id), D.orderByChild('at'), D.limitToLast(n + 1)), s => { const v = s.val() || {}, l = Object.keys(v).map(k => unpack(k, v[k])).sort((a, b) => b.at - a.at); fn(l.slice(0, n), l.length > n); }, () => fn(null)); }
+  async log() { const v = (await this.f.D.get(this.path('history/' + this.id))).val() || {}; return Object.keys(v).map(k => unpack(k, v[k])).sort((a, b) => b.at - a.at); }
+  async details(e) { const v = (await this.f.D.get(this.path(`details/${this.id}/${e.id}`))).val(); try { return v ? JSON.parse(v.p) : null; } catch { return null; } }
+  /** Only the host's page clears old lines. The rules allow nobody else to. */
+  async tidyLog() {
+    const { drop, slim } = overflow(await this.log()), p = {};
+    for (const e of drop) { if (e.items.some(i => i.t === 'entry' && (i.a === 'del' || i.f?.includes('media')))) { const d = await this.details(e); for (const m of d ? lostMedia(this.game, d) : []) p[`media/${this.id}/${m}`] = null; } p[`history/${this.id}/${e.id}`] = null; p[`details/${this.id}/${e.id}`] = null; }
+    for (const e of slim) p[`details/${this.id}/${e.id}`] = null;
+    if (Object.keys(p).length) await this.f.D.update(this.path(''), p);
   }
   // ----- seats -----
-  async sit(player) { const { D } = this.f, m = this.game.members[this.uid]; if (m.role !== 'player') await D.set(this.path(`rooms/${this.id}/members/${this.uid}`), { ...m, role: 'player' }); await D.set(this.path(`rooms/${this.id}/players/${this.uid}`), tidy(player)); }
+  async sit(player) { const { D } = this.f, m = this.game.members[this.uid]; if (m.role !== 'player') await D.set(this.path(`rooms/${this.id}/members/${this.uid}`), { ...m, role: 'player' }); await D.set(this.path(`rooms/${this.id}/players/${this.uid}`), tidy(player)); this.addLog({ items: [{ t: 'player', a: 'sit', id: this.uid, n: player.name }] }); }
+  /** Gives the table away. The old host stays and may still run sessions. */
+  giveHost(uid) { return this.put({ hostUid: uid, ['managers/' + uid]: null, ['managers/' + this.uid]: true }); }
+  /** Sends watchers away without blocking them. */
+  async clearWatchers(ids) { await this.write(Object.fromEntries(ids.map(u => ['members/' + u, null]))); await this.renewInvite(); }
   /** Removes a player for good: out of the table, on the blocked list, and the invitation is replaced. */
   async kick(uid) {
-    await this.f.D.update(this.path('rooms/' + this.id), { ['members/' + uid]: null, ['managers/' + uid]: null, ['banned/' + uid]: NOW, ...(this.game.players?.[uid] ? { [`players/${uid}/left`]: true } : {}) });
+    await this.put({ ['members/' + uid]: null, ['managers/' + uid]: null, ['banned/' + uid]: NOW, ...(this.game.players?.[uid] ? { [`players/${uid}/left`]: true } : {}) });
     await this.renewInvite();
   }
   unban(uid) { return this.f.D.remove(this.path(`rooms/${this.id}/banned/${uid}`)); }
-  setManager(uid, on) { return this.write({ ['managers/' + uid]: on || null }); }
+  setManager(uid, on) { return this.put({ ['managers/' + uid]: on || null }); }
   async renewInvite() { const { D } = this.f, old = this.game.invite, code = roomCode(); await D.set(this.path(`rooms/${this.id}/invite`), code); await D.set(this.path('invites/' + code), { room: this.id }); if (old) await D.remove(this.path('invites/' + old)); return code; }
   // ----- session -----
-  startSession() { return this.write({ session: { open: true, by: this.uid, openedAt: NOW, lastAt: NOW } }); }
-  endSession() { return this.write({ session: { ...this.game.session, open: false, closedAt: NOW } }); }
+  startSession() { return this.put({ session: { open: true, by: this.uid, openedAt: NOW, lastAt: NOW } }); }
+  endSession() { this.flushLog(); return this.put({ session: { ...this.game.session, open: false, closedAt: NOW } }); }
   // ----- one person per worldbuilding page -----
   lockOf(id) { const l = this.locks[id]; return l && l.at > this.now() - 45000 && !(l.uid === this.uid && l.dev === DEVICE) ? l : null; }
   async hold(id) {
+    if (!this.f || this.stale) return false;
     const { D } = this.f, r = this.path(`locks/${this.id}/${id}`), put = () => D.set(r, { uid: this.uid, dev: DEVICE, at: NOW });
     if (this.lockOf(id)) return false; try { await put(); } catch { return false; }
     this.held = id; D.onDisconnect(r).remove(); clearInterval(this.beat); this.beat = setInterval(() => put().catch(() => {}), 15000); return true;
@@ -233,8 +301,14 @@ export class CloudStore extends Base {
   putMedia(id, data) { return this.f.D.set(this.path(`media/${this.id}/${id}`), data); }
   async getMedia(id) { return (await this.f.D.get(this.path(`media/${this.id}/${id}`))).val(); }
   delMedia(id) { return this.f.D.remove(this.path(`media/${this.id}/${id}`)); }
-  async destroy() { const { D } = this.f; for (const k of ['media', 'ballots', 'history', 'locks', 'live']) await D.remove(this.path(`${k}/${this.id}`)).catch(() => {}); if (this.game.invite) await D.remove(this.path('invites/' + this.game.invite)).catch(() => {}); await D.remove(this.path('rooms/' + this.id)); await forgetRoom(this.id).catch(() => {}); }
-  close() { if (this.f) { this.release(); for (const k of ['p', 'c']) this.f.D.remove(this.path(`live/${this.id}/${k}/${this.cid}`)).catch(() => {}); } this.offs.forEach(f => f()); clearInterval(this.beat); }
+  /** Everything goes in one step. The rules check it against the state before, where this player is still the host. */
+  async destroy() {
+    const { D } = this.f, seen = this.path(`users/${this.uid}/rooms/${this.id}/seen`), p = { ['rooms/' + this.id]: null, [`users/${this.uid}/rooms/${this.id}`]: null };
+    for (const k of ['media', 'ballots', 'history', 'details', 'locks', 'live']) p[`${k}/${this.id}`] = null; if (this.game.invite) p['invites/' + this.game.invite] = null;
+    clearTimeout(this.typingT); this.typing = null; this.gone = true; D.onDisconnect(seen).cancel().catch(() => {});
+    try { await D.update(this.path(''), p); } catch (e) { this.gone = false; this.error = explain(e); this.emit(); return false; } await disk.del('rooms', this.id).catch(() => {}); return true;
+  }
+  close() { this.shut = true; this.keep?.(); if (this.f) { this.release(); if (this.arrived === 2) { const seen = this.path(`users/${this.uid}/rooms/${this.id}/seen`); this.f.D.onDisconnect(seen).cancel().catch(() => {}); if (!this.gone) this.f.D.set(seen, NOW).catch(() => {}); } for (const k of ['p', 'c']) this.f.D.remove(this.path(`live/${this.id}/${k}/${this.cid}`)).catch(() => {}); } this.offs.forEach(f => f()); clearInterval(this.beat); }
 }
 export function explain(e) {
   const m = String(e?.code || e?.message || e);

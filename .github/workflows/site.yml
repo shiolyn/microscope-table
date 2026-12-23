@@ -1,10 +1,10 @@
-# Tests every change and, when everything passes, puts the site online.
+# Tests every change. What reaches the main branch also goes online, once everything passes.
 name: Test and publish
 on:
-  push: { branches: [main] }
+  push:
   workflow_dispatch:
 permissions: { contents: read }
-concurrency: { group: site, cancel-in-progress: false }
+concurrency: { group: 'site-${{ github.ref }}', cancel-in-progress: false }
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -26,6 +26,7 @@ jobs:
           exit 1
   build:
     needs: test
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions: { pages: write, contents: read }
     steps:
