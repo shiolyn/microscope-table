@@ -1,4 +1,7 @@
 // Pure game logic: no DOM, no network. Everything here works on a plain state tree.
+import { loc } from './i18n.js';
+/** Marks words that are stored in the game. They stay as they are, whatever language a player reads. */
+export const raw = x => x;
 const AB = 'abcdefghijkmnpqrstuvwxyz23456789';
 export function rid(n = 10, ab = AB) {
   const b = crypto.getRandomValues(new Uint8Array(n));
@@ -250,19 +253,19 @@ export const STARTERS = ['Why does ___ do the one thing they swore not to?', 'Wh
 export const CATS = { characters: 'Characters', artifacts: 'Artifacts', locations: 'Locations', factions: 'Factions', lore: 'Lore' };
 // Groups are made once per category and then picked from a list.
 export const groupsOf = (g, cat) => {
-  const own = g.groupsSet?.[cat] || g.groups?.[cat] ? sorted(g.groups?.[cat]) : cat === 'characters' ? [{ id: 'main', name: 'Main', ord: 1 }, { id: 'side', name: 'Side', ord: 2 }] : [];
+  const own = g.groupsSet?.[cat] || g.groups?.[cat] ? sorted(g.groups?.[cat]) : cat === 'characters' ? raw([{ id: 'main', name: 'Main', ord: 1 }, { id: 'side', name: 'Side', ord: 2 }]) : [];
   const extra = [...new Set(vals(g.codex).filter(e => e.cat === cat && e.group && !own.some(o => o.name === e.group)).map(e => e.group))];
   return [...own, ...extra.map((name, i) => ({ id: 'x' + i, name, ord: 1000 + i }))];
 };
 export const saveGroups = (cat, list) => ({ ['groupsSet/' + cat]: true, ['groups/' + cat]: Object.fromEntries(list.map((x, i) => [/^x\d+$/.test(x.id) ? rid(6) : x.id, { name: x.name, ord: i + 1 }])) });
 /** Traits that are ready to fill in, then more that can be added with one click. */
-export const TRAITS = {
+export const TRAITS = raw({
   characters: [['Age', 'Race', 'Gender', 'Occupation', 'Home'], ['Appearance', 'Personality', 'Goal', 'Fear', 'Secret', 'Family', 'Skills', 'Status']],
   locations: [['Population', 'Climate', 'Ruler', 'Known for', 'Status'], ['Founded', 'Language', 'Religion', 'Economy', 'Defenses', 'Dangers', 'Landmarks']],
   artifacts: [['Type', 'Maker', 'Current owner', 'Power', 'Status'], ['Material', 'Origin', 'Cost of use', 'Appearance', 'Location', 'Weakness']],
   factions: [['Leader', 'Members', 'Base', 'Goal', 'Enemies'], ['Allies', 'Founded', 'Symbol', 'Beliefs', 'Methods', 'Resources']],
   lore: [['Type', 'Origin', 'Who knows it', 'Is it true?'], ['First recorded', 'Consequences', 'Forbidden to', 'Different versions']],
-};
+});
 export const CAT_ONE = { characters: 'Character', artifacts: 'Artifact', locations: 'Location', factions: 'Faction', lore: 'Lore' };
 
 // ---------- export ----------
@@ -271,10 +274,10 @@ export function toMarkdown(g) {
   const t = x => (x === 'dark' ? '●' : '○'), o = [];
   o.push(`# ${g.bigPicture || 'Untitled history'}`, '', `Players: ${seats(g).map(p => p.name).join(', ')}`, '', '○ Light, ● Dark', '');
   const pal = vals(g.palette);
-  if (pal.length) o.push('## Palette', '', `**Yes:** ${pal.filter(p => p.side === 'yes').map(p => p.text).join(', ') || 'none'}`, '', `**No:** ${pal.filter(p => p.side === 'no').map(p => p.text).join(', ') || 'none'}`, '');
+  if (pal.length) o.push('## Palette', '', `**Yes:** ${pal.filter(p => p.side === 'yes').map(p => p.text).join(', ') || '-'}`, '', `**No:** ${pal.filter(p => p.side === 'no').map(p => p.text).join(', ') || '-'}`, '');
   o.push('## History', '');
   for (const p of periodsOf(g)) {
-    o.push(`### ${t(p.tone)} ${p.title || 'Untitled'}${p.bookend ? ` (${p.bookend})` : ''}`, ''); if (p.desc) o.push(p.desc, '');
+    o.push(`### ${t(p.tone)} ${p.title || 'Untitled'}${p.bookend ? ` (${loc(p.bookend)})` : ''}`, ''); if (p.desc) o.push(p.desc, '');
     for (const e of eventsOf(g, p.id)) {
       o.push(`- ${t(e.tone)} **${e.title}**${e.desc ? `: ${e.desc.replace(/\n+/g, ' ')}` : ''}`);
       for (const s of scenesOf(g, e.id)) {
@@ -289,6 +292,6 @@ export function toMarkdown(g) {
   const f = sorted(g.focuses, 'at'); if (f.length) o.push('## Focuses', '', ...f.map((x, i) => `${i + 1}. ${x.text} (${g.players?.[x.by]?.name || '?'})`), '');
   const l = vals(g.legacies); if (l.length) o.push('## Legacies', '', ...l.map(x => `- ${x.text} (${g.players?.[x.by]?.name || '?'})`), '');
   const c = vals(g.codex);
-  if (c.length) { o.push('## Worldbuilding', ''); for (const k in CATS) { const m = c.filter(e => e.cat === k); if (!m.length) continue; o.push(`### ${CATS[k]}`, ''); for (const e of m) { o.push(`- **${e.name}**${e.role ? ` (${e.role})` : ''}${e.desc ? `: ${e.desc.replace(/\n+/g, ' ')}` : ''}`); sorted(e.traits, 'n').forEach(x => o.push(`  - ${x.k}: ${x.v}`)); if (e.body) o.push('', html2md(e.body), ''); } o.push(''); } }
+  if (c.length) { o.push('## Worldbuilding', ''); for (const k in CATS) { const m = c.filter(e => e.cat === k); if (!m.length) continue; o.push(`### ${CATS[k]}`, ''); for (const e of m) { o.push(`- **${e.name}**${e.role ? ` (${e.role})` : ''}${e.desc ? `: ${e.desc.replace(/\n+/g, ' ')}` : ''}`); sorted(e.traits, 'n').forEach(x => o.push(`  - ${loc(x.k)}: ${x.v}`)); if (e.body) o.push('', html2md(e.body), ''); } o.push(''); } }
   return o.join('\n');
 }

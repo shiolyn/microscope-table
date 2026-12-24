@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Plus, Pin, Lock, Trash2, Map as MapIcon, Minus, ChevronUp, ChevronDown, Maximize, Eye, ArrowLeftRight, Spline, RotateCw } from 'lucide-preact';
 import * as M from './model.js';
+import { loc } from './i18n.js';
 import { useT, Tone, Dots, Who, Seg, liveMap, ghosts, picks, Picks, isTyping, KIND, toast, useForce, plural } from './core.jsx';
 import { ls } from './store.js';
 import { openForm } from './forms.jsx';
@@ -58,7 +59,7 @@ export const liveSty = l => (l ? { '--live': l.color } : {});
 export function PeriodCard({ c, n, pk, live, sel, onSelect, onOpen, style }) {
   return <article class={`card period ${c.tone || 'light'}${sel ? ' sel' : ''}${liveCls(live)}`} style={{ ...style, ...liveSty(live) }} data-card={c.id} title={live?.label}>
     <button class="card-hit" onClick={onSelect} onDblClick={onOpen} aria-label={`Period ${n}: ${c.title || 'not named yet'}`} />
-    <LiveTag l={live} /><Picks l={pk} /><Tone t={c.tone} /><span class="k">Period {n}</span><h3>{c.title || 'Not named yet'}</h3><p>{c.desc}</p>{c.bookend && <span class="be">{c.bookend}</span>}
+    <LiveTag l={live} /><Picks l={pk} /><Tone t={c.tone} /><span class="k">Period {n}</span><h3>{c.title || 'Not named yet'}</h3><p>{c.desc}</p>{c.bookend && <span class="be">{loc(c.bookend)}</span>}
   </article>;
 }
 export function EventCard({ c, pk, live, sel, onSelect, style, desc }) {
@@ -75,7 +76,7 @@ export function SceneCard({ c, pk, live, sel, onSelect, onOpen, style }) {
     {(c.answer || open || c.status === 'moot') && <p class="ans">{c.answer ? <><b>Answer</b> {c.answer}</> : open ? 'Being played now' : 'Left unanswered'}</p>}
   </article>;
 }
-export function Ghost({ q, style }) { return <div class="card ghostcard" style={{ ...style, '--live': q.p?.color }}><span>{q.mine ? 'Your' : <><Who p={q.p} /> is writing {q.kind === 'event' ? 'an Event' : q.kind === 'scene' ? 'a Scene' : 'a Period'}</>}{q.mine ? ` ${KIND[q.kind]} goes here` : <Dots />}</span></div>; }
+export function Ghost({ q, style }) { return <div class="card ghostcard" style={{ ...style, '--live': q.p?.color }}><span>{q.mine ? `Your ${KIND[q.kind]} goes here` : <><Who p={q.p} /> is writing {q.kind === 'event' ? 'an Event' : q.kind === 'scene' ? 'a Scene' : 'a Period'}</>}{!q.mine && <Dots />}</span></div>; }
 
 export function Canvas() {
   const t = useT(), { store, ui } = t, g = store.game, S = ui.s, level = S.level === 'stage' ? 'chronicle' : S.level;
@@ -83,6 +84,7 @@ export function Canvas() {
   const L = useMemo(() => layout(g, level, gh), [g, level, JSON.stringify(gh.map(q => [q.kind, q.period, q.event, q.after, q.p?.id])), t.fonts]);
   const vp = useRef(), world = useRef(), cam = useRef({ x: 0, y: 0, k: 1, ready: false }), [zoom, setZoom] = useState(1), [map, setMapS] = useState(ls.get('map', false)), setMap = v => { setMapS(v); ls.set('map', v); };
   const [cur, setCur] = useState(null), [selNote, setSelNote] = useState(null), pts = useRef(new Map()), drag = useRef(null), force = useForce();
+  const went = useRef(0), [flash, setFlash] = useState(null), notes = { ...(g.notes || {}), ...(store.kind === 'cloud' ? store.mine : {}) };
   const LR = useRef(L); LR.current = L;
   const mapSubs = useRef(() => {});
   const paint = () => {
@@ -102,7 +104,8 @@ export function Canvas() {
   useLayoutEffect(() => { if (!cam.current.ready) { const saved = t.savedCam; if (saved) { Object.assign(cam.current, saved); setZoom(saved.k); paint(); } else { fit(); cam.current.auto = true; } } else if (cam.current.auto && cam.current.sig !== L.w + 'x' + L.h) { cam.current.sig = L.w + 'x' + L.h; fit(); } else paint(); });
   useEffect(() => () => { t.savedCam = { ...cam.current }; }, []);
   useEffect(() => { // bring a card into view without jumping when it is already visible
-    const id = S.focusOn?.id, r = id && LR.current.at[id]; if (!r) return; const c = cam.current, i = insets();
+    const id = S.focusOn?.id; if (S.focusOn?.note) { if (went.current === S.focusOn.n) return; went.current = S.focusOn.n; const n = notes[id], q = n && resolve(LR.current, n); if (!q) return; const c = cam.current, W = vp.current.clientWidth, H = vp.current.clientHeight; world.current.classList.add('glide'); c.auto = false; c.x = Math.round(W / 2 - (q.x + 80) * c.k); c.y = Math.round(H / 2 - (q.y + 50) * c.k); paint(); setTimeout(() => world.current?.classList.remove('glide'), 300); setFlash(id); setTimeout(() => setFlash(f => (f === id ? null : f)), 2200); return; }
+    const r = id && LR.current.at[id]; if (!r) return; const c = cam.current, i = insets();
     const x = c.x + r.x * c.k, y = c.y + r.y * c.k, w = r.w * c.k, h = r.h * c.k;
     let dx = x < i.l ? i.l - x : x + w > i.W - i.r ? i.W - i.r - x - w : 0, dy = y < i.t ? i.t - y : y + h > i.H - i.b ? i.H - i.b - y - h : 0;
     if (dx || dy) { world.current.classList.add('glide'); c.x += dx; c.y += dy; paint(); setTimeout(() => world.current?.classList.remove('glide'), 300); }
@@ -112,7 +115,6 @@ export function Canvas() {
   const mayTouch = n => !!n && store.mayTouch(n); // shared notes and drawings belong to the session, and to whoever their maker allows
   const save = (id, n) => (n && n.private ? store.setPrivateNote(id, n) : store.commit({ ['notes/' + id]: n }));
   const drop = (id, n) => { n.private && store.kind === 'cloud' ? store.setPrivateNote(id, null) : store.commit({ ['notes/' + id]: null }); setSelNote(null); };
-  const notes = { ...(g.notes || {}), ...(store.kind === 'cloud' ? store.mine : {}) };
 
   const tap = useRef(0), mineL = useRef(null), laserTick = useRef(null), shine = e => { // fast mice report several places per frame; all of them make the curve
     const b = vp.current.getBoundingClientRect(), c = cam.current, l = e.getCoalescedEvents?.() || [], at = (l.length ? l : [e]).map(v => [(v.clientX - b.left - c.x) / c.k, (v.clientY - b.top - c.y) / c.k]);
@@ -190,7 +192,7 @@ export function Canvas() {
           if (n.type === 'arrow') { let z = resolve(L, n.end); if (!z) return null; if (cur?.move === n.id) z = { x: z.x + cur.d[0], y: z.y + cur.d[1] }; return <Arrow key={n.id} id={n.id} n={n} a={r} b={z} on={selNote === n.id} c={col(n.by)} />; } return null; })}
         {cur?.pen && <polyline style={{ '--c': store.me?.color }} points={cur.pen.map(p => p.join(',')).join(' ')} />}{cur?.arrow && <Arrow n={{ line: S.arrow }} a={cur.arrow[0]} b={cur.arrow[1]} c={store.me?.color} />}
       </svg>
-      {noteList.filter(n => n.type === 'sticky' || n.type === 'text').map(n => { let r = resolve(L, n); if (!r) return null; if (cur?.move === n.id) r = { x: r.x + cur.d[0], y: r.y + cur.d[1] }; return <Note key={n.id} n={n} r={r} rot={cur?.tilt === n.id ? cur.rot : n.rot || 0} on={selNote === n.id && mayTouch(n)} save={x => save(n.id, x)} drop={() => { drop(n.id, n); toast('Note deleted.', n.private ? null : ['Undo', () => store.undo()]); }} share={t => { const { id, ...x } = { ...n, t }; if (n.private) { store.commit({ ['notes/' + id]: { ...x, private: null } }).then(ok => ok !== false && store.setPrivateNote(id, null)); } else { store.commit({ ['notes/' + id]: null }); store.setPrivateNote(id, { ...x, private: true }); } }} />; })}
+      {noteList.filter(n => n.type === 'sticky' || n.type === 'text').map(n => { let r = resolve(L, n); if (!r) return null; if (cur?.move === n.id) r = { x: r.x + cur.d[0], y: r.y + cur.d[1] }; return <Note key={n.id} n={n} r={r} rot={cur?.tilt === n.id ? cur.rot : n.rot || 0} flash={flash === n.id} on={selNote === n.id && mayTouch(n)} save={x => save(n.id, x)} drop={() => { drop(n.id, n); toast('Note deleted.', n.private ? null : ['Undo', () => store.undo()]); }} share={t => { const { id, ...x } = { ...n, t }; if (n.private) { store.commit({ ['notes/' + id]: { ...x, private: null } }).then(ok => ok !== false && store.setPrivateNote(id, null)); } else { store.commit({ ['notes/' + id]: null }); store.setPrivateNote(id, { ...x, private: true }); } }} />; })}
       {selNote && notes[selNote] && mayTouch(notes[selNote]) && !cur && ['pen', 'arrow'].includes(notes[selNote].type) && (() => { const { id, ...n } = notes[selNote], r = resolve(L, n), z = n.end && resolve(L, n.end); if (!r) return null; if (n.type === 'pen') return <button data-ui class="icon note-del" style={{ left: r.x, top: r.y - 34 }} aria-label="Delete drawing" onClick={() => drop(selNote, n)}><Trash2 /></button>;
         if (!z) return null; const c = ctrl(n, r, z), top = Math.min(r.y, z.y, (r.y + 2 * c.y + z.y) / 4), up = x => save(selNote, { ...n, ...x });
         return <div class="panel arrowbar" data-ui style={{ left: (r.x + z.x) / 2, top: top - 14 }}><Seg small label="Arrow line" value={n.line || 'dash'} onChange={v => up({ line: v })} options={[['solid', <i class="ln" title="Solid" />], ['dash', <i class="ln d" title="Dashed" />]]} /><button class="btn mini" title="Swap start and end" onClick={() => { const e = n.end, back = bend(n, r, z); save(selNote, { ...n, a: null, ...e, end: { a: n.a || null, x: n.x, y: n.y, ax: n.ax, ay: n.ay }, cx: -back.cx, cy: -back.cy }); }}><ArrowLeftRight />Reverse</button><button class="btn mini" onClick={() => up({ cx: 0, cy: 0 })} disabled={n.cx === 0 && n.cy === 0}><Spline />Straighten</button><button class="icon ghost danger" aria-label="Delete arrow" onClick={() => { drop(selNote, n); toast('Arrow deleted.', ['Undo', () => store.undo()]); }}><Trash2 /></button></div>; })()}
@@ -216,12 +218,12 @@ function Arrow({ id, n, a, b, c, on }) {
   const k = ctrl(n, a, b), ang = Math.atan2(b.y - k.y, b.x - k.x), p = o => `${b.x - 11 * Math.cos(ang + o)} ${b.y - 11 * Math.sin(ang + o)}`, dd = `M${a.x} ${a.y}Q${k.x} ${k.y} ${b.x} ${b.y}`, H = (h, x, y) => <circle data-ah={h} class={'ah ' + h} cx={x} cy={y} r="7" />;
   return <g data-note={id} class={'arrow' + (on ? ' on' : '')} style={{ '--c': c }}><path class="hit" d={dd} /><path class={n.line === 'solid' ? '' : 'dash'} d={dd} /><path d={`M${p(0.45)}L${b.x} ${b.y}L${p(-0.45)}`} />{on && <>{H('start', a.x, a.y)}{H('mid', (a.x + 2 * k.x + b.x) / 4, (a.y + 2 * k.y + b.y) / 4)}{H('end', b.x, b.y)}</>}</g>;
 }
-function Note({ n, r, rot, on, save, drop, share }) {
+function Note({ n, r, rot, on, flash, save, drop, share }) {
   const { store } = useT(), g = store.game, [v, set] = useState(null), ta = useRef(); const txt = v ?? n.t ?? '';
   const done = () => { if (v != null && v !== n.t) { const { id, ...x } = n; if (!v.trim() && !n.t) drop(); else save({ ...x, t: v }); } set(null); };
   useLayoutEffect(() => { if (on && !n.t && n.by === store.pid) ta.current?.focus({ preventScroll: true }); }, []);
   useEffect(() => { const e = ta.current; if (e) { e.style.height = 'auto'; e.style.height = e.scrollHeight + 'px'; } }, [txt, on]);
-  return <div data-note={n.id} class={`note-c ${n.type}${on ? ' on' : ''}`} style={{ left: r.x, top: r.y, '--n': STICKY[n.color || 0], '--c': g.players?.[n.by]?.color }}>
+  return <div data-note={n.id} class={`note-c ${n.type}${on ? ' on' : ''}${flash ? ' flash' : ''}`} style={{ left: r.x, top: r.y, '--n': STICKY[n.color || 0], '--c': g.players?.[n.by]?.color }}>
     <div class="sheet" style={n.type === 'sticky' && rot ? { transform: `rotate(${rot}deg)` } : null}>{n.type === 'sticky' && <span class="note-top"><span class="note-by" title={g.players?.[n.by]?.name}>{n.private ? <><Lock />Only you</> : <Pin />}</span></span>}
     {on || !txt ? <textarea ref={ta} data-ui rows={1} value={txt} placeholder={n.type === 'sticky' ? 'Write a note' : 'Text'} onInput={e => set(e.currentTarget.value)} onBlur={done} aria-label="Note" /> : <p>{txt}</p>}
       {on && n.type === 'sticky' && <button class="tilt" data-rot title="Drag to tilt, double-click to straighten" aria-label="Tilt the note" onKeyDown={e => { const d = { ArrowLeft: -2, ArrowRight: 2 }[e.key]; if (d) { e.preventDefault(); const { id, ...x } = n; save({ ...x, t: txt, rot: Math.max(-45, Math.min(45, rot + d)) }); } }}><RotateCw /></button>}</div>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { ArrowLeft, ArrowRight, BookOpen, Dices, Link2, Pencil, Plus, Trash2, Clapperboard, X, ArrowUp, ArrowDown, Info } from 'lucide-preact';
 import * as M from './model.js';
+import { loc } from './i18n.js';
 import { useT, Field, Text, TonePick, Chips, AddLine, Tone, Seg, Who, ask, toast, KIND, plural } from './core.jsx';
 import { Picker, Linked, openEntry } from './rich.jsx';
 
@@ -208,7 +209,7 @@ export function Inspector({ id }) {
   const t = useT(), { store, ui } = t, g = store.game, c = M.cardOf(g, id); if (!c || c.type === 'entry') return null;
   const kids = c.type === 'period' ? M.eventsOf(g, id) : c.type === 'event' ? M.scenesOf(g, id) : [], ents = M.entriesOn(g, c);
   return <section class="panel dock" aria-label="Card details">
-    <header class="phead"><span class="kind"><Tone t={c.tone} />{KIND[c.type]}{c.bookend ? `, ${c.bookend}` : ''}</span><button class="icon ghost" aria-label="Close" onClick={() => ui.set({ sel: null })}><X /></button></header>
+    <header class="phead"><span class="kind"><Tone t={c.tone} />{KIND[c.type]}{c.bookend ? `, ${loc(c.bookend)}` : ''}</span><button class="icon ghost" aria-label="Close" onClick={() => ui.set({ sel: null })}><X /></button></header>
     <div class="pbody">
       <h3 class="serif big">{M.cardName(c)}</h3>
       {c.desc && <p class="pre"><Linked t={c.desc} /></p>}

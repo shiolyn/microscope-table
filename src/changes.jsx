@@ -1,28 +1,29 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { ChevronDown, ChevronRight, RotateCcw, Info, History, Maximize2, X } from 'lucide-preact';
 import * as M from './model.js';
+import { cap, lang, locale, loc } from './i18n.js';
 import { useT, Avatar, Modal, Seg, ask, toast, plural } from './core.jsx';
 import { plain, openEntry } from './rich.jsx';
 import { Thumb } from './media.jsx';
 
 const WORD = { period: 'the Period', event: 'the Event', scene: 'the Scene', entry: 'the page' };
-const FIELD = { title: 'text', desc: 'description', tone: 'tone', link: 'link to the Focus', links: 'linked pages', ord: 'place', question: 'Question', setting: 'setting', text: 'story', answer: 'Answer', name: 'name', cat: 'category', group: 'group', role: 'role', aka: 'other names', traits: 'key traits', cover: 'picture', media: 'images and videos', body: 'article', with: 'connected pages', event: 'Event it belongs to', period: 'Period it belongs to', t: 'text' };
+const FIELD = { title: loc('text'), desc: 'description', tone: loc('tone'), link: 'link to the Focus', links: 'linked pages', ord: loc('place'), question: 'Question', setting: loc('setting'), text: loc('story'), answer: 'Answer', name: loc('name'), cat: 'category', group: loc('group'), role: loc('role'), aka: 'other names', traits: 'key traits', cover: loc('picture'), media: 'images and videos', body: 'article', with: 'connected pages', event: 'Event it belongs to', period: 'Period it belongs to', t: loc('text') };
 const SET = { skip: 'skipping turns', guide: 'rule reminders', oracle: 'the Oracle', extendTwo: 'longer rounds for two', idleMin: 'quiet minutes before a session ends', soloTurns: 'turns in each Focus', legacyCap: 'Legacies to keep', mood: 'the odds of Light' };
 const NOTE = { sticky: 'a note', text: 'a text', arrow: 'an arrow', pen: 'a drawing' };
-const list = a => (a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a.at(-1));
+const list = a => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a.at(-1)}`);
 const q = n => (n ? <b>{n}</b> : <i>untitled</i>);
 
 function Item({ i }) {
   const w = WORD[i.t], f = list((i.f || []).map(x => FIELD[x] || x));
-  if (i.a === 'media' || i.a === 'unmedia') return <>{i.a === 'media' ? 'added' : 'removed'} {i.x === 'video' ? 'a video' : 'an image'} {i.a === 'media' ? 'to' : 'from'} {w} {q(i.n)}</>;
-  if (i.a === 'log') return <>{i.back ? 'went back to an older log of' : 'corrected the log of'} {w} {q(i.n)}</>;
+  if (i.a === 'media' || i.a === 'unmedia') return i.a === 'media' ? (i.x === 'video' ? <>added a video to {w} {q(i.n)}</> : <>added an image to {w} {q(i.n)}</>) : i.x === 'video' ? <>removed a video from {w} {q(i.n)}</> : <>removed an image from {w} {q(i.n)}</>;
+  if (i.a === 'log') return i.back ? <>went back to an older log of {w} {q(i.n)}</> : <>corrected the log of {w} {q(i.n)}</>;
   if (w && i.back) return i.a === 'add' ? <>brought back {w} {q(i.n)}</> : <>went back to an older {f} of {w} {q(i.n)}</>;
   if (w) return i.a === 'add' ? <>added {w} {q(i.n)}</> : i.a === 'del' ? <>deleted {w} {q(i.n)}</> : i.a === 'end' ? <>concluded {w} {q(i.n)}</> : i.f?.join() === 'ord' ? <>moved {w} {q(i.n)}</> : <>changed the {f} of {w} {q(i.n)}</>;
   switch (i.t) {
     case 'palette': return i.a === 'add' ? <>put {q(i.n)} in the {i.x === 'no' ? 'No' : 'Yes'} column of the Palette</> : <>took {q(i.n)} off the Palette</>;
     case 'focus': return i.a === 'add' ? <>chose the Focus {q(i.n)}</> : <>changed the Focus {q(i.n)}</>;
     case 'legacy': return i.a === 'add' ? <>chose the Legacy {q(i.n)}</> : i.a === 'del' ? <>let go of the Legacy {q(i.n)}</> : <>changed the Legacy {q(i.n)}</>;
-    case 'note': return <>{i.a === 'add' ? 'added' : i.a === 'del' ? 'deleted' : 'changed'} {NOTE[i.n] || 'a note'} on the canvas</>;
+    case 'note': return i.a === 'add' ? <>added {NOTE[i.n] || 'a note'} on the canvas</> : i.a === 'del' ? <>deleted {NOTE[i.n] || 'a note'} on the canvas</> : <>changed {NOTE[i.n] || 'a note'} on the canvas</>;
     case 'picture': return <>changed the big picture</>;
     case 'table': return <>finished the setup and started play</>;
     case 'settings': return <>changed a setting: {SET[i.id] || i.id}</>;
@@ -36,8 +37,8 @@ function show(g, f, v) {
   if (v == null || v === '') return '';
   if (f === 'tone') return v === 'dark' ? 'Dark' : 'Light'; if (f === 'cat') return M.CAT_ONE[v] || v; if (f === 'body') return plain(v).trim(); if (f === 'cover') return 'A picture';
   if (f === 'period' || f === 'event') return M.cardName(M.cardOf(g, v)); if (f === 'ord') return '';
-  if (f === 'traits') return M.sorted(v, 'n').map(x => `${x.k}: ${x.v}`).join('\n'); if (f === 'media') return M.vals(v).map(x => x.name || x.url || 'Image').join(', ');
-  if (f === 'links' || f === 'with') return Object.keys(v).map(k => g.codex?.[k]?.name || 'a deleted page').join(', ');
+  if (f === 'traits') return M.sorted(v, 'n').map(x => `${loc(x.k)}: ${x.v}`).join('\n'); if (f === 'media') return M.vals(v).map(x => x.name || x.url || 'Image').join(', ');
+  if (f === 'links' || f === 'with') return Object.keys(v).map(k => (g.codex?.[k]?.name || 'a deleted page') + (v[k]?.l ? ` (${v[k].l})` : '')).join(', ');
   return typeof v === 'object' ? M.sorted(v).map(x => x.name || x.text || '').filter(Boolean).join(', ') : String(v);
 }
 /** Long texts show only the part that differs, with a few words around it. */
@@ -65,11 +66,11 @@ function Details({ e }) {
     if (f === 'log') return <div class="chg-f" key={k}><h5>{(v.n || v.o)?.name || 'Line'}</h5><Delta a={v.o?.t || ''} b={v.n?.t || ''} /></div>;
     if (f === 'ord') return null; if (f === 'cover') return <div class="chg-m" key={k}>{v.o && <img src={v.o} alt="Old picture" class="was" />}{v.n && <img src={v.n} alt="New picture" />}<span><small>{v.o && v.n ? 'New picture' : v.n ? 'Picture added' : 'Picture removed'}</small></span></div>;
     const name = f || root;
-    return <div class="chg-f" key={k}><h5>{({ bigPicture: 'Big picture', groups: 'Groups' })[root] || (FIELD[f] || f).replace(/^./, c => c.toUpperCase())}</h5><Delta a={show(g, name, v.o)} b={show(g, name, v.n)} /></div>;
+    return <div class="chg-f" key={k}><h5>{({ bigPicture: 'Big picture', groups: 'Groups' })[root] || cap(FIELD[f] || f)}</h5><Delta a={show(g, name, v.o)} b={show(g, name, v.n)} /></div>;
   })}
     <div class="row">{mine && <button class="btn mini" disabled={shut} onClick={back}><RotateCcw />{del.length ? 'Bring it back' : 'Go back to the old version'}</button>}{e.items[0]?.t === 'entry' && g.codex?.[e.items[0].id] && <button class="btn mini" onClick={() => { ui.set({ dlg: null }); openEntry(ui, e.items[0].id); }}>Open the page</button>}{['period', 'event', 'scene'].includes(e.items[0]?.t) && M.cardOf(g, e.items[0].id) && <button class="btn mini" onClick={() => ui.set({ dlg: null, hist: false, view: 'canvas', level: 'chronicle', sel: e.items[0].id, focusOn: { id: e.items[0].id, n: Date.now() } })}>Show the card</button>}{mine && shut && <small class="hint">Cards can be brought back while a session runs.</small>}</div></div>;
 }
-const day = t => { const d = new Date(t), n = new Date(), s = x => x.toDateString(); return s(d) === s(n) ? 'Today' : s(d) === s(new Date(n - 864e5)) ? 'Yesterday' : d.toLocaleDateString('en', { day: 'numeric', month: 'long', year: 'numeric' }); };
+const day = t => { const d = new Date(t), n = new Date(), s = x => x.toDateString(); return s(d) === s(n) ? 'Today' : s(d) === s(new Date(n - 864e5)) ? 'Yesterday' : d.toLocaleDateString(lang, { day: 'numeric', month: 'long', year: 'numeric' }); };
 const CARD = ['period', 'event', 'scene', 'palette', 'focus', 'legacy', 'note', 'picture'], WB = ['entry', 'groups'];
 function List({ small }) {
   const { store, ui } = useT(), g = store.game, S = ui.s, of = S.changesOf, tab = S.view === 'codex' ? 'world' : 'cards', [n, setN] = useState(of ? 1000 : 60), [l, set] = useState(undefined), [more, setMore] = useState(false), [kind, setKind] = useState(small ? tab : 'all'), [open, setOpen] = useState(null), [since] = useState(store.since);
@@ -81,7 +82,7 @@ function List({ small }) {
     {store.noLog && <p class="note"><Info />Changes are not being recorded. The host has to paste the new database.rules.json into Firebase.</p>}
     {l === undefined ? <p class="hint chg-e">Loading</p> : l === null ? <p class="hint chg-e">The list needs a connection.</p> : !rows.length ? <p class="hint chg-e">{of ? 'No change to this page was recorded yet.' : 'Nothing here yet. Every change from now on is listed.'}</p> : <ol class="chgs">{rows.map(e => {
       const nd = day(e.at), head = nd !== d && (d = nd), isNew = since > 0 && e.at > since && e.by !== store.pid && !e.old, line = since > 0 && !cut && e.at <= since && rows[0].at > since && (cut = true), p = who(e.by), first = e.items.slice(0, 3), rest = e.items.length - 3 + (e.more || 0), s = e.items.length === 1 && e.items[0].s, on = open === e.id;
-      return <li key={e.id}>{line && <p class="chg-cut"><span>You have seen everything below</span></p>}{head && <h4>{head}</h4>}<div class={'chg' + (isNew ? ' new' : '') + (on ? ' on' : '')}><button disabled={!e.d} aria-expanded={e.d ? on : undefined} onClick={() => setOpen(on ? null : e.id)}><Avatar p={p} size={26} /><span class="chg-t"><span>{e.by === store.pid ? 'You' : p?.name || 'Someone'} {first.map((i, k) => <span key={k}>{k ? (k === first.length - 1 && rest <= 0 ? ' and ' : ', ') : ''}<Item i={i} /></span>)}{rest > 0 && ` and ${plural(rest, 'other thing')}`}</span>{s && (s[0] || s[1]) && <small>{s[0] && <s>{s[0]}</s>} {s[1]}</small>}</span>{isNew && <em>New</em>}{e.old && <small>from a file</small>}<time>{new Date(e.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</time>{e.d ? on ? <ChevronDown /> : <ChevronRight /> : <i class="gap" />}</button>{on && <Details e={e} />}</div></li>; })}</ol>}
+      return <li key={e.id}>{line && <p class="chg-cut"><span>You have seen everything below</span></p>}{head && <h4>{head}</h4>}<div class={'chg' + (isNew ? ' new' : '') + (on ? ' on' : '')}><button disabled={!e.d} aria-expanded={e.d ? on : undefined} onClick={() => setOpen(on ? null : e.id)}><Avatar p={p} size={26} /><span class="chg-t"><span>{e.by === store.pid ? 'You' : p?.name || 'Someone'}{lang === 'tr' && ':'} {first.map((i, k) => <span key={k}>{k ? (k === first.length - 1 && rest <= 0 ? ' and ' : ', ') : ''}<Item i={i} /></span>)}{rest > 0 && ` and ${plural(rest, 'other thing')}`}</span>{s && (s[0] || s[1]) && <small>{s[0] && <s>{s[0]}</s>} {s[1]}</small>}</span>{isNew && <em>New</em>}{e.old && <small>from a file</small>}<time>{new Date(e.at).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}</time>{e.d ? on ? <ChevronDown /> : <ChevronRight /> : <i class="gap" />}</button>{on && <Details e={e} />}</div></li>; })}</ol>}
     {more && !of && <button class="btn full" onClick={() => setN(n + 150)}>Show older changes</button>}
     <p class="meta">The last 1000 changes are kept, and the last 20 versions of every article.{store.kind === 'cloud' && !store.isHost ? ' The host can bring old versions back.' : ''}</p>
   </>;

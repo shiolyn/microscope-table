@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Plus, Minus, ExternalLink, Clapperboard, Pencil, Crosshair } from 'lucide-preact';
 import * as M from './model.js';
-import { useT, Tone, Seg, liveMap, ghosts, picks } from './core.jsx';
+import { useT, Tone, Seg, liveMap, ghosts, picks, KIND } from './core.jsx';
 import { ls } from './store.js';
 import { openForm } from './forms.jsx';
 import { PeriodCard, EventCard, SceneCard, Ghost } from './canvas.jsx';
@@ -43,7 +43,7 @@ export function Timeline() {
       <div class="lane-l">Scenes</div><div class="lane sl" style={{ '--n': T.n }}>{T.S.map(r => <div class={'cell' + (r.c.ghost ? '' : dim({ ...r.c, type: 'scene' }))} style={gc(r)} key={r.c.id}><i class="up" />{r.c.ghost ? <Ghost q={r.c.ghost} /> : <SceneCard c={r.c} pk={pk[r.c.id]} live={live[r.c.id]} sel={sel === r.c.id} onSelect={() => pick(r.c.id)} onOpen={() => ui.set({ view: 'canvas', level: 'stage', stageId: r.c.id })} />}</div>)}{!T.S.length && <p class="empty lane-empty">Scenes will line up here under their Events.</p>}</div>
     </div></div>
     <div class="panel tl-zoom"><button class="icon ghost" aria-label="Zoom out" onClick={() => zoom(1 / 1.15)}><Minus /></button><button class="pct" onClick={() => { setK(1); ls.set('tz', 1); }}>{Math.round(k * 100)}%</button><button class="icon ghost" aria-label="Zoom in" onClick={() => zoom(1.15)}><Plus /></button></div></div>
-    <div class="panel tl-bar">{c && c.type !== 'entry' ? <><p><span class="lab">Selected {c.type}</span><b>{M.cardName(c)}</b></p>
+    <div class="panel tl-bar">{c && c.type !== 'entry' ? <><p><span class="lab">Selected {KIND[c.type]}</span><b>{M.cardName(c)}</b></p>
       {!M.isLiveScene(c) && store.canPlay && <div class="tl-tone"><span class="lab">Tone</span><Seg small label="Tone" value={c.tone} onChange={v => v !== c.tone && store.commit({ [`${M.coll[c.type]}/${c.id}/tone`]: v })} options={[['light', 'Light', <Tone t="light" />], ['dark', 'Dark', <Tone t="dark" />]]} /></div>}<span class="grow" />
       {canAdd && c.type === 'period' && <button class="btn" onClick={() => openForm(t, 'event', { period: c.id })}><Plus />Event</button>}{canAdd && c.type === 'event' && <button class="btn" onClick={() => openForm(t, 'scene', { event: c.id })}><Plus />Scene</button>}
       {store.canPlay && <button class="btn" onClick={() => ui.set({ panel: { edit: c.id } })}><Pencil />Edit</button>}<button class="btn" onClick={() => ui.set({ view: 'canvas', level: 'chronicle', focusOn: { id: c.id, n: Date.now() } })}><ExternalLink />Jump to Canvas</button>{c.type === 'scene' && <button class="btn primary" onClick={() => ui.set({ view: 'canvas', level: 'stage', stageId: c.id })}><Clapperboard />Open in Stage</button>}</>

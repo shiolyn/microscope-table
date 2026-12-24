@@ -3,6 +3,7 @@ import { useContext, useEffect, useLayoutEffect, useRef, useState, useReducer } 
 import { ls } from './store.js';
 import { Dices, Moon, Sun, X } from 'lucide-preact';
 import * as M from './model.js';
+import { lang } from './i18n.js';
 
 export const Ctx = createContext(null);
 export const useT = () => useContext(Ctx);
@@ -98,7 +99,7 @@ export function liveMap(store) {
   const put = (id, p, label, kind) => { if (id && !m[id]) m[id] = { color: p?.color || 'var(--brass)', name: p?.name, label, kind }; };
   const acts = Object.entries(store.peers).filter(([u]) => u !== store.cid).map(([, v]) => v);
   if (store.act) acts.push({ pid: store.pid, act: store.act });
-  for (const a of acts) if (a.act?.id) put(a.act.id, g.players?.[a.pid], (a.pid === store.pid ? 'You are' : g.players?.[a.pid]?.name + ' is') + ' editing', 'edit');
+  for (const a of acts) if (a.act?.id) put(a.act.id, g.players?.[a.pid], a.pid === store.pid ? 'You are editing' : `${g.players?.[a.pid]?.name} is editing`, 'edit');
   const s = M.activeScene(g);
   if (s) {
     const b = { color: 'var(--glow)' };
@@ -122,7 +123,7 @@ export function ghosts(store) {
   return o;
 }
 export const isTyping = e => /^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName) || e.target?.isContentEditable;
-export const plural = (n, w, many = w + 's') => `${n} ${n === 1 ? w : many}`;
+export const plural = (n, w, many = w + 's') => `${n} ${n === 1 || lang === 'tr' ? w : many}`; // Turkish has no plural after a number
 export const KIND = { period: 'Period', event: 'Event', scene: 'Scene' };
 
 /** A box that keeps its size. Longer content scrolls inside, and its edges fade where there is more. */

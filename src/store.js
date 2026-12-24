@@ -11,8 +11,8 @@ export const ls = {
 };
 // ---------- IndexedDB (falls back to memory when blocked) ----------
 // Two databases, because adding a store to an open one is blocked by every other tab that has it open.
-const DB = { games: 'microscope-table', media: 'microscope-table', log: 'microscope-extra', rooms: 'microscope-extra' };
-const dbs = {}, mem = { games: new Map(), media: new Map(), log: new Map(), rooms: new Map() };
+const DB = { games: 'microscope-table', media: 'microscope-table', log: 'microscope-extra', rooms: 'microscope-extra', backups: 'microscope-backup', bgames: 'microscope-backup', bmedia: 'microscope-backup' };
+const dbs = {}, mem = { games: new Map(), media: new Map(), log: new Map(), rooms: new Map(), backups: new Map(), bgames: new Map(), bmedia: new Map() };
 const idb = store => (dbs[DB[store]] ||= new Promise(res => {
   try {
     const r = indexedDB.open(DB[store], 1);
