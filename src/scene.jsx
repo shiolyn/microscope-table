@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Clapperboard, X, Maximize2, Hourglass, Send, MessageSquare, Hand, Dices, Check, Lock, Trash2, Swords, Bold, Italic, Pencil, UserPlus, ArrowRightLeft, Info, MessageCircle, Footprints, Cloud, Eye, Plus } from 'lucide-preact';
+import { Box } from './motion.jsx';
 import * as M from './model.js';
 import { useT, Field, Text, LiveText, Chips, Avatar, Who, Tone, TonePick, Seg, Dots, toast, ask, AddLine, Sure, Soft } from './core.jsx';
 import { Picker, Linked, linked, openEntry } from './rich.jsx';
@@ -198,10 +199,10 @@ function Join({ sc }) {
 export function Stage() {
   const t = useT(), { store, ui } = t, g = store.game, sc = useScene(), me = store.pid, solo = M.isSolo(g);
   const leave = () => ui.set({ level: 'chronicle', stageId: null });
-  useEffect(() => { const k = e => { if (e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('.scrim')) leave(); }; addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, []);
-  if (!sc) return <div class="stage"><div class="panel stage-main empty-stage"><Clapperboard /><h2 class="serif">Nothing is on stage</h2><p>Start a Scene to zoom all the way in, or double-click any Scene card to read it here.</p><div class="row"><button class="btn" onClick={leave}>Back to the Chronicle</button>{store.canPlay && <button class="btn primary" onClick={() => openForm(t, 'scene')}>New Scene</button>}</div></div></div>;
+  useEffect(() => { const k = e => { if (e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('.scrim:not(.bye)')) leave(); }; addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, []);
+  if (!sc) return <Box kind="stage" class="stage"><div class="panel stage-main empty-stage"><Clapperboard /><h2 class="serif">Nothing is on stage</h2><p>Start a Scene to zoom all the way in, or double-click any Scene card to read it here.</p><div class="row"><button class="btn" onClick={leave}>Back to the Chronicle</button>{store.canPlay && <button class="btn primary" onClick={() => openForm(t, 'scene')}>New Scene</button>}</div></div></Box>;
   const ev = g.events[sc.event], pe = g.periods[ev?.period], chars = M.vals(sc.chars).sort((a, b) => (a.role === 'secondary') - (b.role === 'secondary') || a.at - b.at), live = M.isLiveScene(sc);
-  return <div class={'stage' + (live && !solo ? ' tall' : '')}><div class="stage-main">
+  return <Box kind="stage" class={'stage' + (live && !solo ? ' tall' : '')}><div class="stage-main">
     <header class="panel stage-head"><nav class="crumb" aria-label="Where this Scene is"><span>{pe?.title}</span><i>›</i><button class="link" onClick={() => ui.set({ level: 'chronicle', stageId: null, sel: sc.event, focusOn: { id: sc.event, n: Date.now() } })}>{ev?.title}</button><i>›</i><span>{live ? 'Active Scene' : 'Scene'}</span></nav><ReqBan sc={sc} /><button class="icon ghost" aria-label="Close the Stage" onClick={leave}><X /></button>
       <Soft tag="h2" class="serif q">{sc.question}</Soft>
       <div class="setrow"><div><h5>Setting</h5><Soft><p class="pre">{sc.setting ? <Linked t={sc.setting} /> : 'Not described.'}</p></Soft></div><Facts sc={sc} /></div>
@@ -213,7 +214,7 @@ export function Stage() {
     {(sc.status === 'playing' || M.has(sc.log) || M.has(sc.notes)) && <Log sc={sc} stage />}
     </div>
     {live && store.canPlay && <aside class="stage-side">{sc.status === 'playing' ? <><div class="panel sidebox"><Push sc={sc} /></div><div class="panel sidebox"><EndScene sc={sc} /></div></> : <div class="panel sidebox"><h4 class="sect"><Info />Before you play</h4><p class="hint">Push and the ending open once everyone has a character and a thought.</p><button class="btn full quiet" onClick={async () => { if (await ask({ title: 'Take this Scene back?', lines: ['It is removed as if it was never started.'], yes: 'Take it back', danger: true })) { store.commit({ ['scenes/' + sc.id]: null, activeScene: null, push: null, ...(g.turn?.made?.[sc.id] ? { ['turn/made/' + sc.id]: null } : {}) }); leave(); } }}>Take the Scene back</button></div>}</aside>}
-  </div>;
+  </Box>;
 }
 
 /** One character in the small panel: who, played by whom, and what is on their mind. */
@@ -227,7 +228,7 @@ function MiniChar({ c, sc }) {
 export function ScenePanel({ id }) {
   const { store, ui } = useT(), g = store.game, c = id ? M.cardOf(g, id) : M.activeScene(g), sc = c?.type === 'scene' ? c : null, [mode, setMode] = useState(null); useEffect(() => setMode(null), [sc?.id, sc?.status, g.push?.id]);
   if (!sc) return null; const live = M.isLiveScene(sc), solo = M.isSolo(g), ents = M.entriesOn(g, sc), f = M.vals(sc.facts), playing = sc.status === 'playing', push = playing && store.canPlay && (!solo && g.push ? 'push' : mode), chars = M.vals(sc.chars).sort((a, b) => (a.role === 'secondary') - (b.role === 'secondary') || a.at - b.at);
-  return <section class={'panel dock scenep' + (live ? ' live at-scene' : '') + (playing ? ' play' : '')} style={live ? { '--live': 'var(--glow)' } : null} aria-label={live ? 'Scene in play' : 'Scene'}>
+  return <Box tag="section" kind="dock" class={'panel dock scenep' + (live ? ' live at-scene' : '') + (playing ? ' play' : '')} style={live ? { '--live': 'var(--glow)' } : null} aria-label={live ? 'Scene in play' : 'Scene'}>
     <header class="phead"><span class="kind">{live ? <Clapperboard /> : <Tone t={sc.tone} />}{live ? (sc.kind === 'dictated' ? 'Scene in play' : 'Active played Scene') : sc.kind === 'dictated' ? 'Scene, dictated' : 'Scene'}</span>{id && <button class="icon ghost" aria-label="Close" onClick={() => ui.set({ sel: null })}><X /></button>}</header>
     <div class="pbody"><div class="sinfo"><button class="btn full expand" onClick={() => ui.set({ level: 'stage', view: 'canvas', stageId: sc.id, sel: null })}><Maximize2 />Expand to Stage</button>
       <button class="link quiet evl" onClick={() => ui.set({ sel: sc.event, focusOn: { id: sc.event, n: Date.now() } })}>Event: {g.events[sc.event]?.title}</button><h3 class="serif big">{sc.question}</h3>
@@ -240,5 +241,5 @@ export function ScenePanel({ id }) {
       {id && ents.length > 0 && <><h4>In the codex</h4><Chips items={ents.map(e => ({ id: e.id, label: e.name, onClick: () => openEntry(ui, e.id) }))} /></>}{id && sc.link && <><h4>Link to the Focus</h4><p>{sc.link}</p></>}
       {id && !live && <p class="meta">{sc.by && g.players?.[sc.by] && <>Added by <Who p={g.players[sc.by]} /></>}{sc.focus && g.focuses?.[sc.focus] ? <> under the Focus "{g.focuses[sc.focus].text}"</> : null}</p>}
       {playing && store.canPlay && !push && <div class="mplay"><button class="btn" onClick={() => setMode('push')}>{solo ? <Dices /> : <Swords />}{solo ? 'Two fates' : 'Push'}</button><button class="btn" onClick={() => setMode('end')}><Check />End the Scene</button></div>}</div>
-    {id && !live && <CardTools id={sc.id} />}</section>;
+    {id && !live && <CardTools id={sc.id} />}</Box>;
 }

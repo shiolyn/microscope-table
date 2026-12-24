@@ -77,7 +77,7 @@ export function RelMap({ cat, q }) {
     if (d.m === 'link') { const t = d.go ? under(e) : null; if (d.go) join(d.id, t); else setFrom(d.id); setRub(null); }
     if (d.m === 'pan' && !d.go) { setFrom(null); pick(null); }
   };
-  useEffect(() => { const f = e => { if (e.key === 'Escape' && !document.querySelector('.scrim')) { setFrom(null); setRub(null); pick(null); } }; addEventListener('keydown', f); return () => removeEventListener('keydown', f); }, []);
+  useEffect(() => { const f = e => { if (e.key === 'Escape' && !document.querySelector('.scrim:not(.bye)')) { setFrom(null); setRub(null); pick(null); } }; addEventListener('keydown', f); return () => removeEventListener('keydown', f); }, []);
   const near = sel && new Set(es.filter(e => e.a === sel || e.b === sel).flatMap(e => [e.a, e.b])), dim = id => (qq && !M.fold([codex[id].name, codex[id].aka, codex[id].role].join(' ')).includes(qq)) || (!from && !rub && sel && id !== sel && !near.has(id));
   const E = sel && { ...codex[sel], id: sel }, mine = sel ? all.filter(e => (e.a === sel || e.b === sel) && (e.rel || auto)).map(e => ({ ...e, o: e.a === sel ? e.b : e.a })).sort((a, b) => !!b.rel - !!a.rel || b.cards - a.cards || codex[a.o].name.localeCompare(codex[b.o].name)) : [], none = every.length - every.filter(i => tied.has(i)).length;
   return <><div class={'relmap' + (from || rub ? ' linking' : '')} ref={box} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>

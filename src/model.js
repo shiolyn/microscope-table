@@ -65,12 +65,13 @@ export function mentions(hay, needle) {
 export const cardText = c => [c.title, c.desc, c.question, c.answer, c.setting, c.text, c.link, ...vals(c.facts).map(f => f.t), ...vals(c.chars).map(x => x.name)].filter(Boolean).join(' \n ');
 export const bannedHits = (g, text) => vals(g.palette).filter(p => p.side === 'no' && mentions(text, p.text)).map(p => p.text);
 // Codex names are matched as whole words, whatever the case. Lengths stay equal so positions can be reused.
-const lf = s => String(s || '').normalize('NFC').replace(/[İIı]/g, 'i').toLowerCase();
+const lf0 = s => String(s || '').normalize('NFC').replace(/[İIı]/g, 'i').toLowerCase(), lfs = new Map();
+const lf = s => { let r = lfs.get(s); if (r === undefined) { r = lf0(s); if (lfs.size > 6000) lfs.clear(); lfs.set(s, r); } return r; }; // the same texts are searched again and again
 const esc = s => lf(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+');
 const WB = '(?<![\\p{L}\\p{N}])', WE = '(?![\\p{L}\\p{N}])', rx = new Map();
 const wordRx = n => { let r = rx.get(n); if (!r) { r = new RegExp(WB + esc(n) + WE, 'u'); if (rx.size > 4000) rx.clear(); rx.set(n, r); } return r; };
 export const names = e => [e.name, ...String(e.aka || '').split(',')].map(s => String(s || '').trim()).filter(s => s.length > 1);
-export const namesIn = (text, e) => { const t = lf(text); return names(e).some(n => wordRx(n).test(t)); };
+export const namesIn = (text, e) => { const t = lf(text); return names(e).some(n => t.includes(lf(n).split(/\s/, 1)[0]) && wordRx(n).test(t)); }; // the quick look first: most names are not there at all
 const linkers = new WeakMap();
 /** Splits text into plain strings and { id, t } pieces wherever a codex name or alias appears. Longest name wins. */
 export function linkify(text, codex, self) {
@@ -96,7 +97,8 @@ const langs = new WeakMap();
 export function contentLang(g) { let l = langs.get(g); if (!l) { l = /[ğĞşŞıİ]/.test([g.bigPicture, ...vals(g.periods).map(p => p.title), ...vals(g.events).map(e => e.title), ...vals(g.players).map(p => p.name)].join(' ')) ? 'tr' : 'en'; langs.set(g, l); } return l; }
 export const allCards = g => periodsOf(g).flatMap(p => [{ ...p, type: 'period' }, ...eventsOf(g, p.id).flatMap(e => [{ ...e, type: 'event' }, ...scenesOf(g, e.id).map(s => ({ ...s, type: 'scene' }))])]);
 export const entriesOn = (g, c) => vals(g.codex).filter(e => entryOnCard(e, c));
-export const appearances = (g, e) => allCards(g).filter(c => entryOnCard(e, c));
+const seen = new WeakMap(); // game -> its cards and, for every page asked for so far, the cards that mention it
+export const appearances = (g, e) => { let m = seen.get(g); if (!m) seen.set(g, (m = { cards: allCards(g), of: new WeakMap(), by: {} })); const k = g.codex?.[e.id], hit = k && m.of.get(k); if (hit) return hit; const l = m.cards.filter(c => entryOnCard(e, c)); if (k && k.name === e.name && k.aka === e.aka) m.of.set(k, l); return l; };
 
 // ---------- seats and turns ----------
 export const seats = g => sorted(g.players).filter(p => !p.left);

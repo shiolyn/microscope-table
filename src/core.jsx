@@ -4,6 +4,7 @@ import { ls } from './store.js';
 import { Dices, Moon, Sun, X } from 'lucide-preact';
 import * as M from './model.js';
 import { lang } from './i18n.js';
+import { Box, crossfade, calm } from './motion.jsx';
 
 export const Ctx = createContext(null);
 export const useT = () => useContext(Ctx);
@@ -24,7 +25,7 @@ let toastFn = () => {}; export const toast = (text, action) => toastFn({ id: Mat
 export function Toasts() {
   const [l, set] = useState([]);
   toastFn = t => { set(x => [...x.slice(-2), t]); setTimeout(() => set(x => x.filter(y => y.id !== t.id)), t.action ? 5500 : 4000); };
-  return <div class="toasts" role="status">{l.map(t => <div class="toast" key={t.id}><span>{t.text}</span>{t.action && <button onClick={() => { t.action[1](); set(x => x.filter(y => y.id !== t.id)); }}>{t.action[0]}</button>}</div>)}</div>;
+  return <div class="toasts" role="status">{l.map(t => <Box kind="pop" class="toast" key={t.id}><span>{t.text}</span>{t.action && <button onClick={() => { t.action[1](); set(x => x.filter(y => y.id !== t.id)); }}>{t.action[0]}</button>}</Box>)}</div>;
 }
 // ---------- confirm ----------
 let askFn = null; export const ask = o => new Promise(r => askFn({ ...o, r }));
@@ -44,13 +45,20 @@ export function Modal({ title, children, onClose, small, wide }) {
     (r.current.querySelector('[autofocus],input,textarea') || r.current).focus?.();
     addEventListener('keydown', k, true); return () => { removeEventListener('keydown', k, true); prev?.focus?.(); };
   }, []);
-  return <div class="scrim" onPointerDown={e => e.target === e.currentTarget && onClose()}>
+  return <Box kind="scrim" class="scrim" onPointerDown={e => e.target === e.currentTarget && onClose()}>
     <div class={'modal ' + (small ? 'small' : wide ? 'wide' : '')} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={r}>
       <header><h2>{title}</h2><button class="icon ghost" aria-label="Close" onClick={onClose}><X /></button></header>
       <div class="modal-body">{children}</div>
-    </div></div>;
+    </div></Box>;
 }
 // ---------- small pieces ----------
+/** The moon on top of a Period: nearly full when it is Light, a thin crescent when it is Dark. */
+export const Lune = ({ t }) => <svg class={'lune ' + (t || 'none')} viewBox="0 0 34 34" width="34" height="34" role="img" aria-label={t === 'dark' ? 'Dark' : t === 'light' ? 'Light' : 'No tone yet'}><circle cx="17" cy="17" r="14" />{t && <path d="M17 3A14 14 0 0 0 17 31A15 15 0 0 1 17 3Z" />}{t === 'dark' && <path class="edge" d="M15 4.5A15.6 15.6 0 0 0 15 29.5" />}</svg>;
+/** What the player follows through the history: a page of the codex, or the cards made for one Focus ("f:" and its id). */
+export function tracer(g, k) {
+  if (!k) return null; const f = k.startsWith('f:') && g.focuses?.[k.slice(2)], e = g.codex?.[k];
+  return f ? { focus: k.slice(2), name: f.text, on: c => c.focus === k.slice(2) } : e ? { name: e.name, on: c => M.entryOnCard({ ...e, id: k }, c) } : null;
+}
 export const Tone = ({ t, title }) => <i class={'tone ' + (t || 'none')} role="img" aria-label={t === 'dark' ? 'Dark' : t === 'light' ? 'Light' : 'No tone yet'} title={title} />;
 export const Avatar = ({ p, size = 32, on, ring }) => <span class={'avatar' + (ring ? ' ring' : '') + (on === false ? ' off' : '')} style={{ '--c': p?.color || '#888', width: size, height: size, fontSize: size * 0.42 }} aria-hidden="true">{(p?.name || '?').trim().slice(0, 1).toLocaleUpperCase()}</span>;
 export const Who = ({ p }) => <span class="who" style={{ '--c': p?.color || '#888' }}>{p?.name || 'Someone'}</span>;
@@ -68,8 +76,14 @@ export function LiveText({ value, save, area, act, live, ...p }) {
   const done = () => { clearTimeout(t.current); const d = cur.current; if (d != null && d.trim() !== (value || '')) save(d.trim()); set(null); if (act) store.setAct(null); };
   return <Text area={area} value={v ?? value ?? ''} onInput={type} onFocus={() => { if (cur.current == null) set(value || ''); act && store.setAct(act); }} onBlur={done} onKeyDown={e => { if (e.key === 'Enter' && !area) e.currentTarget.blur(); }} {...p} />;
 }
+/** A row of choices. The dark pill glides to the one that is chosen. */
 export function Seg({ value, options, onChange, label, small }) {
-  return <div class={'seg' + (small ? ' small' : '')} role="group" aria-label={label}>{options.map(([k, l, icon]) => <button key={k} aria-pressed={value === k} class={value === k ? 'on' : ''} onClick={() => onChange(k)}>{icon}{l}</button>)}</div>;
+  const box = useRef(), pill = useRef(), was = useRef(null);
+  useLayoutEffect(() => {
+    const b = box.current, p = pill.current, on = b.querySelector('button.on'), put = glide => { if (!on) { p.style.opacity = 0; return; } p.style.transition = glide && !calm() ? '' : 'none'; p.style.opacity = 1; p.style.width = on.offsetWidth + 'px'; p.style.height = on.offsetHeight + 'px'; p.style.transform = `translate(${on.offsetLeft}px,${on.offsetTop}px)`; if (!glide) p.offsetWidth; };
+    put(was.current != null && was.current !== value); was.current = value; if (!on) return; let first = true; const o = new ResizeObserver(() => { if (first) { first = false; return; } put(false); }); o.observe(b); o.observe(on); return () => o.disconnect();
+  }, [value, options.length]);
+  return <div class={'seg' + (small ? ' small' : '')} role="group" aria-label={label} ref={box}><i class="pill" ref={pill} aria-hidden="true" />{options.map(([k, l, icon]) => <button key={k} aria-pressed={value === k} class={value === k ? 'on' : ''} onClick={() => onChange(k)}>{icon}{l}</button>)}</div>;
 }
 export function TonePick({ value, onChange, oracle, mood = 5, onRoll }) {
   const [roll, set] = useState(null);
@@ -89,7 +103,7 @@ export function AddLine({ placeholder, onAdd, button = 'Add', list, autofocus })
 export function useTheme() {
   const [t, set] = useState(() => ls.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
   useEffect(() => { document.documentElement.dataset.theme = t; ls.set('theme', t); document.querySelector('meta[name=theme-color]')?.setAttribute('content', t === 'dark' ? '#1A1D23' : '#F5F2EB'); }, [t]);
-  return [t, () => set(t === 'dark' ? 'light' : 'dark')];
+  return [t, () => { const to = t === 'dark' ? 'light' : 'dark'; crossfade(() => { document.documentElement.dataset.theme = to; set(to); }); }];
 }
 export const ThemeIcon = ({ t }) => (t === 'dark' ? <Sun /> : <Moon />);
 

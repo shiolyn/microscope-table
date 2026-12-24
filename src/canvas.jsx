@@ -1,10 +1,12 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Plus, Pin, Lock, Trash2, Map as MapIcon, Minus, ChevronUp, ChevronDown, Maximize, Eye, ArrowLeftRight, Spline, RotateCw } from 'lucide-preact';
 import * as M from './model.js';
-import { loc } from './i18n.js';
-import { useT, Tone, Dots, Who, Seg, liveMap, ghosts, picks, Picks, isTyping, KIND, toast, useForce, plural } from './core.jsx';
+import { lang, loc } from './i18n.js';
+import { useT, Tone, Lune, tracer, Dots, Who, Seg, liveMap, ghosts, picks, Picks, isTyping, KIND, toast, useForce, plural } from './core.jsx';
 import { ls } from './store.js';
 import { openForm } from './forms.jsx';
+import { Lasers } from './laser.jsx';
+import { Box, calm, EASE } from './motion.jsx';
 
 // ---------- text measuring so that fixed-height cards never cut words by surprise ----------
 let mctx; const mcache = new Map();
@@ -56,21 +58,21 @@ function LiveTag({ l }) { return l && l.kind === 'edit' ? <span class="live-tag"
 export const liveCls = l => (l ? ' live at-' + l.kind : '');
 export const liveSty = l => (l ? { '--live': l.color } : {});
 
-export function PeriodCard({ c, n, pk, live, sel, onSelect, onOpen, style }) {
-  return <article class={`card period ${c.tone || 'light'}${sel ? ' sel' : ''}${liveCls(live)}`} style={{ ...style, ...liveSty(live) }} data-card={c.id} title={live?.label}>
+export function PeriodCard({ c, n, pk, live, sel, mark = '', onSelect, onOpen, style }) {
+  return <article class={`card period ${c.tone || 'light'}${mark}${sel ? ' sel' : ''}${liveCls(live)}`} style={{ ...style, ...liveSty(live) }} data-card={c.id} title={live?.label}>
     <button class="card-hit" onClick={onSelect} onDblClick={onOpen} aria-label={`Period ${n}: ${c.title || 'not named yet'}`} />
-    <LiveTag l={live} /><Picks l={pk} /><Tone t={c.tone} /><span class="k">Period {n}</span><h3>{c.title || 'Not named yet'}</h3><p>{c.desc}</p>{c.bookend && <span class="be">{loc(c.bookend)}</span>}
+    <LiveTag l={live} /><Picks l={pk} /><div class="pin"><span class="crest"><Lune t={c.tone} /><span class="k" lang="en">Period {n}</span></span><h3>{c.title || 'Not named yet'}</h3><p>{c.desc}</p>{c.bookend && <span class="be" lang={lang}>{loc(c.bookend)}</span>}</div>
   </article>;
 }
-export function EventCard({ c, pk, live, sel, onSelect, style, desc }) {
-  return <article class={`card event ${c.tone || 'light'}${sel ? ' sel' : ''}${liveCls(live)}`} style={{ ...style, ...liveSty(live) }} data-card={c.id} title={live?.label}>
+export function EventCard({ c, pk, live, sel, mark = '', onSelect, style, desc }) {
+  return <article class={`card event ${c.tone || 'light'}${mark}${sel ? ' sel' : ''}${liveCls(live)}`} style={{ ...style, ...liveSty(live) }} data-card={c.id} title={live?.label}>
     <button class="card-hit" onClick={onSelect} aria-label={`Event: ${c.title}`} />
-    <LiveTag l={live} /><Picks l={pk} /><span class="k"><Tone t={c.tone} />Event</span><h3>{c.title}</h3>{desc && c.desc && <p>{c.desc}</p>}
+    <LiveTag l={live} /><Picks l={pk} /><span class="k" lang="en"><Tone t={c.tone} />Event</span><h3>{c.title}</h3>{desc && c.desc && <p>{c.desc}</p>}
   </article>;
 }
-export function SceneCard({ c, pk, live, sel, onSelect, onOpen, style }) {
+export function SceneCard({ c, pk, live, sel, mark = '', onSelect, onOpen, style }) {
   const open = M.isLiveScene(c), tone = c.tone || 'open';
-  return <article class={`card scene ${tone}${sel ? ' sel' : ''}${liveCls(live)}`} style={{ ...style, ...liveSty(live) }} data-card={c.id} title={live?.label}>
+  return <article class={`card scene ${tone}${mark}${sel ? ' sel' : ''}${liveCls(live)}`} style={{ ...style, ...liveSty(live) }} data-card={c.id} title={live?.label}>
     <button class="card-hit" onClick={onSelect} onDblClick={onOpen} aria-label={`Scene: ${c.question}`} />
     <LiveTag l={live} /><Picks l={pk} /><span class="k"><Tone t={c.tone} />Scene{c.kind === 'dictated' ? ', dictated' : ''}</span><h3>{c.question}</h3>
     {(c.answer || open || c.status === 'moot') && <p class="ans">{c.answer ? <><b>Answer</b> {c.answer}</> : open ? 'Being played now' : 'Left unanswered'}</p>}
@@ -99,16 +101,17 @@ export function Canvas() {
   t.cam = cam;
   const insets = () => { const W = vp.current.clientWidth, H = vp.current.clientHeight, wide = W > 900; return { l: wide ? (S.left ? 312 : 76) : 14, r: wide ? (S.panel || S.sel || S.hist || M.activeScene(g) ? 376 : 24) : 14, t: wide ? 158 : 128, b: wide ? 104 : 150, W, H }; };
   const fit = () => { const L = LR.current, i = insets(), aw = i.W - i.l - i.r, ah = i.H - i.t - i.b, k = Math.max(i.W > 900 ? 0.45 : 0.55, Math.min(1.1, aw / L.w, Math.max(ah / L.h, 0.8))); const c = cam.current; c.k = k; c.x = L.w * k < aw ? i.l + (aw - L.w * k) / 2 : i.l; c.y = i.t + Math.max(0, Math.min(60, (ah - L.h * k) / 2)); c.ready = true; setZoom(k); paint(); };
+  const glideT = useRef(0), glide = (ms = 360) => { const w = world.current; if (!w || calm()) return; w.style.setProperty('--ms', ms + 'ms'); w.classList.add('glide'); clearTimeout(glideT.current); glideT.current = setTimeout(() => world.current?.classList.remove('glide'), ms + 40); };
   const zoomAt = (k, px, py) => { const c = cam.current; c.auto = false; k = Math.max(0.25, Math.min(2, k)); c.x = px - (px - c.x) * (k / c.k); c.y = py - (py - c.y) * (k / c.k); c.k = k; setZoom(k); stir(); paint(); };
-  const zoomBy = f => zoomAt(cam.current.k * f, vp.current.clientWidth / 2, vp.current.clientHeight / 2);
+  const zoomBy = f => { glide(260); zoomAt(cam.current.k * f, vp.current.clientWidth / 2, vp.current.clientHeight / 2); };
   useLayoutEffect(() => { if (!cam.current.ready) { const saved = t.savedCam; if (saved) { Object.assign(cam.current, saved); setZoom(saved.k); paint(); } else { fit(); cam.current.auto = true; } } else if (cam.current.auto && cam.current.sig !== L.w + 'x' + L.h) { cam.current.sig = L.w + 'x' + L.h; fit(); } else paint(); });
   useEffect(() => () => { t.savedCam = { ...cam.current }; }, []);
   useEffect(() => { // bring a card into view without jumping when it is already visible
-    const id = S.focusOn?.id; if (S.focusOn?.note) { if (went.current === S.focusOn.n) return; went.current = S.focusOn.n; const n = notes[id], q = n && resolve(LR.current, n); if (!q) return; const c = cam.current, W = vp.current.clientWidth, H = vp.current.clientHeight; world.current.classList.add('glide'); c.auto = false; c.x = Math.round(W / 2 - (q.x + 80) * c.k); c.y = Math.round(H / 2 - (q.y + 50) * c.k); paint(); setTimeout(() => world.current?.classList.remove('glide'), 300); setFlash(id); setTimeout(() => setFlash(f => (f === id ? null : f)), 2200); return; }
+    const id = S.focusOn?.id; if (S.focusOn?.note) { if (went.current === S.focusOn.n) return; went.current = S.focusOn.n; const n = notes[id], q = n && resolve(LR.current, n); if (!q) return; const c = cam.current, W = vp.current.clientWidth, H = vp.current.clientHeight; glide(); c.auto = false; c.x = Math.round(W / 2 - (q.x + 80) * c.k); c.y = Math.round(H / 2 - (q.y + 50) * c.k); paint(); setFlash(id); setTimeout(() => setFlash(f => (f === id ? null : f)), 2200); return; }
     const r = id && LR.current.at[id]; if (!r) return; const c = cam.current, i = insets();
     const x = c.x + r.x * c.k, y = c.y + r.y * c.k, w = r.w * c.k, h = r.h * c.k;
     let dx = x < i.l ? i.l - x : x + w > i.W - i.r ? i.W - i.r - x - w : 0, dy = y < i.t ? i.t - y : y + h > i.H - i.b ? i.H - i.b - y - h : 0;
-    if (dx || dy) { world.current.classList.add('glide'); c.x += dx; c.y += dy; paint(); setTimeout(() => world.current?.classList.remove('glide'), 300); }
+    if (dx || dy) { glide(); c.x += dx; c.y += dy; paint(); }
   }, [S.focusOn, L]);
 
   const pos = e => { const b = vp.current.getBoundingClientRect(), c = cam.current; return { sx: e.clientX - b.left, sy: e.clientY - b.top, x: (e.clientX - b.left - c.x) / c.k, y: (e.clientY - b.top - c.y) / c.k }; };
@@ -120,7 +123,7 @@ export function Canvas() {
     const b = vp.current.getBoundingClientRect(), c = cam.current, l = e.getCoalescedEvents?.() || [], at = (l.length ? l : [e]).map(v => [(v.clientX - b.left - c.x) / c.k, (v.clientY - b.top - c.y) / c.k]);
     mineL.current = { m: S.laser, pts: [...(mineL.current?.pts || []), ...at] }; laserTick.current?.(); at.forEach(q => store.laser({ m: S.laser, x: q[0], y: q[1], gap: 2 / c.k })); };
   const down = e => {
-    if (e.target.closest('[data-ui]')) return; const p = pos(e);
+    if (e.target.closest('[data-ui]')) return; world.current.classList.remove('glide'); const p = pos(e);
     pts.current.set(e.pointerId, p); if (['pen', 'arrow'].includes(ui.s.tool) && e.button === 0) vp.current.setPointerCapture?.(e.pointerId);
     if (pts.current.size === 2) { const [a, b] = [...pts.current.values()]; if (drag.current?.m === 'laser') { vp.current.classList.remove('shining'); mineL.current = null; laserTick.current?.(); store.laser(null); } drag.current = { m: 'pinch', d: Math.hypot(a.sx - b.sx, a.sy - b.sy), k: cam.current.k, cx: (a.sx + b.sx) / 2, cy: (a.sy + b.sy) / 2 }; setCur(null); return; }
     const ah = e.target.dataset?.ah; if (ah && selNote && notes[selNote] && mayTouch(notes[selNote])) { vp.current.setPointerCapture?.(e.pointerId); drag.current = { m: 'ah', h: ah, id: selNote, n: notes[selNote] }; return; }
@@ -160,7 +163,7 @@ export function Canvas() {
     if (q.m === 'note' && q.d) { const r = resolve(L, q.n), n = { ...q.n, a: null, ...anchorOf(L, r.x + q.d[0], r.y + q.d[1]) }; delete n.id; if (n.end) { const z = resolve(L, n.end); if (z) n.end = anchorOf(L, z.x + q.d[0], z.y + q.d[1]); } save(q.id, n); }
   };
   useEffect(() => {
-    const el = vp.current, wheel = e => { if (e.target.closest('[data-ui] textarea')) return; e.preventDefault(); const p = pos(e); if (e.ctrlKey || e.metaKey) zoomAt(cam.current.k * Math.exp(-e.deltaY * 0.01), p.sx, p.sy); else if (e.deltaMode === 1 || (e.deltaX === 0 && !e.shiftKey && Math.abs(e.deltaY) >= 80 && Number.isInteger(e.deltaY))) zoomAt(cam.current.k * (e.deltaY < 0 ? 1.12 : 1 / 1.12), p.sx, p.sy); else { stir(); cam.current.auto = false; cam.current.x -= e.shiftKey && !e.deltaX ? e.deltaY : e.deltaX; cam.current.y -= e.shiftKey ? 0 : e.deltaY; paint(); } };
+    const el = vp.current, wheel = e => { if (e.target.closest('[data-ui] textarea')) return; e.preventDefault(); world.current.classList.remove('glide'); const p = pos(e); if (e.ctrlKey || e.metaKey) zoomAt(cam.current.k * Math.exp(-e.deltaY * 0.01), p.sx, p.sy); else if (e.deltaMode === 1 || (e.deltaX === 0 && !e.shiftKey && Math.abs(e.deltaY) >= 80 && Number.isInteger(e.deltaY))) zoomAt(cam.current.k * (e.deltaY < 0 ? 1.12 : 1 / 1.12), p.sx, p.sy); else { stir(); cam.current.auto = false; cam.current.x -= e.shiftKey && !e.deltaX ? e.deltaY : e.deltaX; cam.current.y -= e.shiftKey ? 0 : e.deltaY; paint(); } };
     el.addEventListener('wheel', wheel, { passive: false }); const menu = e => e.preventDefault(); el.addEventListener('contextmenu', menu);
     return () => { el.removeEventListener('wheel', wheel); el.removeEventListener('contextmenu', menu); };
   }, []);
@@ -169,18 +172,28 @@ export function Canvas() {
   const pick = id => ui.set({ sel: id, hist: false, panel: S.panel?.edit ? null : S.panel });
   const num = {}; M.periodsOf(g).forEach((p, i) => (num[p.id] = i + 1));
   const canAdd = store.canPlay && (g.phase === 'play' || g.setupStep === 3);
-  const trueCols = L.cols;
+  const trueCols = L.cols, tr = S.trace?.startsWith('f:') ? tracer(g, S.trace) : null, mark = c => (!tr ? '' : tr.on(c) ? ' lit' : ' dim');
+  // A Focus from the past: its cards stay bright, the rest steps back, and the table moves until they are in sight.
+  useEffect(() => {
+    if (!tr || t.recalled === S.trace) { t.recalled = S.trace; return; } t.recalled = S.trace; const b = Object.values(LR.current.at).filter(r => !r.c.ghost && tr.on(r.c)); if (!b.length) return;
+    const x0 = Math.min(...b.map(r => r.x)), y0 = Math.min(...b.map(r => r.y)), x1 = Math.max(...b.map(r => r.x + r.w)), y1 = Math.max(...b.map(r => r.y + r.h)), i = insets(), aw = i.W - i.l - i.r - 24, ah = i.H - i.t - i.b - (i.W > 900 ? 84 : 24), c = cam.current;
+    c.auto = false; c.k = Math.max(0.3, Math.min(c.k, 1.1, aw / (x1 - x0), ah / (y1 - y0))); c.x = Math.round(i.l + 12 + aw / 2 - ((x0 + x1) / 2) * c.k); c.y = Math.round(i.t + (i.W > 900 ? 24 : 12) + ah / 2 - ((y0 + y1) / 2) * c.k); setZoom(c.k); glide(520); paint();
+  }, [S.trace]);
+  // A card that was not there a moment ago pops up softly.
+  const known = useRef(null); useLayoutEffect(() => { const old = known.current, ids = Object.keys(L.at); known.current = { level, ids: new Set(ids) }; if (!old || old.level !== level || calm()) return; const fresh = ids.filter(i => !old.ids.has(i)); if (fresh.length < 9) fresh.forEach(i => world.current.querySelector(`.card[data-card="${i}"]`)?.animate([{ opacity: 0, scale: 0.88 }, { opacity: 1, scale: 1 }], { duration: 380, easing: EASE })); }, [L, level]);
+  const card = ([id, r]) => { const st = { left: r.x, top: r.y, width: r.w, height: r.h }; if (r.c.ghost) return <Ghost key={id} q={r.c.ghost} style={st} />;
+    const pr = { key: id, c: r.c, live: live[id], pk: pk[id], sel: S.sel === id, mark: mark(r.c), onSelect: () => pick(id), style: st };
+    return r.type === 'period' ? <PeriodCard {...pr} n={num[id]} onOpen={() => level === 'eras' && ui.set({ level: 'chronicle', focusOn: { id, n: Date.now() } })} /> : r.type === 'event' ? <EventCard {...pr} /> : <SceneCard {...pr} onOpen={() => ui.set({ level: 'stage', stageId: id })} />; };
   const noteList = M.vals(notes).sort((a, b) => a.at - b.at);
   const col = by => g.players?.[by]?.color || 'var(--brass)';
-  return <div class={'viewport tool-' + S.tool} ref={vp} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onPointerLeave={() => store.moveCursor(null)}>
+  return <Box kind="view" class={'viewport tool-' + S.tool} r={vp} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onPointerLeave={() => store.moveCursor(null)}>
     <div class="world" ref={world}>
       <svg class="wires" width="1" height="1" aria-hidden="true">
-        {trueCols.slice(0, -1).map(c => <path key={c.p.id} class="flow" d={`M${c.x + PW + 4} ${PH / 2}H${c.x + PW + GAP - 8}m-6 -5l6 5l-6 5`} />)}
+        {trueCols.slice(0, -1).map(c => <g key={c.p.id}><path class="flow" d={`M${c.x + PW + 10} ${PH / 2}H${c.x + PW + GAP - 9}`} /><path class="tip" d={`M${c.x + PW + GAP - 15} ${PH / 2 - 6}l7 6l-7 6`} /><circle class="knob" cx={c.x + PW + 6} cy={PH / 2} r="4.5" /></g>)}
         {level !== 'eras' && trueCols.map(c => { const es = Object.values(L.at).filter(r => r.type === 'event' && r.par === c.p.id); return <g key={c.p.id}>{es.map((r, i) => <path class="stem" key={r.c.id} d={i === 0 ? `M${c.x + PW / 2} ${PH}V${r.y}` : ''} />)}{es.map(r => { const ss = Object.values(L.at).filter(q => q.type === 'scene' && q.par === r.c.id); const l = ss.at(-1); return l ? <path class="stem" key={'s' + r.c.id} d={`M${r.x + 14} ${r.y + r.h}V${l.y + 22 - 8}q0 8 8 8H${l.x}` + ss.slice(0, -1).map(q => `M${r.x + 14} ${q.y + 14}q0 8 8 8H${q.x}`).join('')} /> : null; })}</g>; })}
       </svg>
-      {Object.entries(L.at).map(([id, r]) => { const st = { left: r.x, top: r.y, width: r.w, height: r.h }; if (r.c.ghost) return <Ghost key={id} q={r.c.ghost} style={st} />;
-        const pr = { key: id, c: r.c, live: live[id], pk: pk[id], sel: S.sel === id, onSelect: () => pick(id), style: st };
-        return r.type === 'period' ? <PeriodCard {...pr} n={num[id]} onOpen={() => level === 'eras' && ui.set({ level: 'chronicle', focusOn: { id, n: Date.now() } })} /> : r.type === 'event' ? <EventCard {...pr} /> : <SceneCard {...pr} onOpen={() => ui.set({ level: 'stage', stageId: id })} />; })}
+      {Object.entries(L.at).filter(([, r]) => r.type === 'period').map(card)}
+      {level !== 'eras' && <Box kind="unfold" class="deep">{Object.entries(L.at).filter(([, r]) => r.type !== 'period').map(card)}</Box>}
       {trueCols.map((c, i) => { if (c.p.ghost) return null; const es = M.eventsOf(g, c.p.id); return <div key={c.p.id}>
         {canAdd && i < trueCols.length - 1 && <button class="plus" style={{ left: c.x + PW + GAP / 2, top: PH / 2 }} aria-label={`Add a Period after ${c.p.title}`} title="Add a Period here" onClick={() => openForm(t, 'period', { after: c.p.id })}><Plus /></button>}
         {level === 'eras' ? <button class="count" style={{ left: c.x, top: PH + 12 }} onClick={() => ui.set({ level: 'chronicle', focusOn: { id: es[0]?.id || c.p.id, n: Date.now() } })}>{plural(es.length, 'Event')}{es.map(e => <Tone key={e.id} t={e.tone} />)}</button>
@@ -201,10 +214,10 @@ export function Canvas() {
     <Lasers mine={mineL} tick={laserTick} cam={cam} />
     <div class="panel zoombar" data-ui>
       <button class="icon ghost" aria-label="Zoom out" onClick={() => zoomBy(1 / 1.2)}><Minus /></button><button class="pct" title="Fit the whole history" onClick={() => { fit(); cam.current.auto = true; }}>{Math.round(zoom * 100)}%</button><button class="icon ghost" aria-label="Zoom in" onClick={() => zoomBy(1.2)}><Plus /></button>
-      <span class="vr" /><button class="ghost mapbtn" aria-expanded={map} onClick={() => setMap(!map)}><MapIcon />Minimap{map ? <ChevronDown /> : <ChevronUp />}</button><button class="icon ghost fitbtn" aria-label="Fit the whole history" title="Fit the whole history" onClick={() => { fit(); cam.current.auto = true; }}><Maximize /></button>
+      <span class="vr" /><button class="ghost mapbtn" aria-expanded={map} onClick={() => setMap(!map)}><MapIcon />Minimap{map ? <ChevronDown /> : <ChevronUp />}</button><button class="icon ghost fitbtn" aria-label="Fit the whole history" title="Fit the whole history" onClick={() => { glide(); fit(); cam.current.auto = true; }}><Maximize /></button>
       {map && <Minimap L={L} cam={cam} vp={vp} reg={f => (mapSubs.current = f)} go={(x, y) => { const c = cam.current; c.x = vp.current.clientWidth / 2 - x * c.k; c.y = vp.current.clientHeight / 2 - y * c.k; paint(); }} live={live} />}
     </div>
-  </div>;
+  </Box>;
 }
 // The bend is stored relative to the line itself, so it survives when the cards move apart.
 const bend = (n, a, b) => (n.cx != null ? { cx: n.cx, cy: n.cy || 0 } : { cx: 0, cy: b.x < a.x ? 0.16 : -0.16 });
@@ -235,72 +248,12 @@ function Cursors() {
   if (store.kind !== 'cloud') return null; const g = store.game;
   return Object.entries(store.cursors).filter(([u, c]) => u !== store.cid && c && store.peers[u]).map(([u, c]) => { const p = g.players?.[store.peers[u].pid]; return p && <div class="cursor" key={u} style={{ transform: `translate(${c.x}px,${c.y}px)`, '--c': p.color }}><svg width="20" height="20" viewBox="0 0 20 20"><path d="M2 2l15 6-6.5 2.4L8 17z" /></svg><span>{p.name}</span></div>; });
 }
-/**
- * Laser pointers, drawn above the table and outside of Preact, so nothing else has to redraw. Drawn as SVG and not on a
- * full-size canvas: only the part around the pointer is painted again, which is a lot quicker without a good graphics card.
- * Every track is a list of [x, y, time to show it]. Points from others come in small parcels and are played back at the
- * pace they were made. A trail is made of solid pieces in one colour that get thinner with age, so no joints show.
- */
-const TRAIL = 850;
-function Lasers({ mine, tick, cam }) {
-  const { store } = useT(), ref = useRef();
-  useEffect(() => {
-    const T = {}, el = ref.current; let raf = 0;
-    const N = 16, svg = (tag, to, at) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in at) e.setAttribute(k, at[k]); to.append(e); return e; };
-    const layer = (to, w) => ({ w, g: to, p: Array.from({ length: N }, (_, i) => svg('path', to, { 'stroke-width': Math.max(0.4, w * ((i + 0.6) / N) ** 1.25).toFixed(2) })) });
-    const build = () => { const root = svg('svg', el, {}), a = layer(svg('g', root, { opacity: 0.24 }), 17), b = layer(svg('g', root, {}), 7.5), name = document.createElement('span'); name.className = 'lname'; el.append(name); return { root, a, b, name, d: [svg('circle', a.g, { r: 12 }), svg('circle', b.g, { r: 5.5 }), svg('circle', b.g, { r: 2.2, class: 'hot' })] }; };
-    const feed = () => {
-      const now = performance.now(), m = mine.current, there = {};
-      if (m) { there.me = 1; const t = (T.me ||= { pts: [] }); if (t.off) t.pts = []; t.m = m.m; t.off = 0; t.p = store.me; for (const q of m.pts.splice(0)) t.pts.push([q[0], q[1], now]); }
-      for (const u in store.lasers) {
-        if (u === store.cid) continue; const l = store.lasers[u]; there[u] = 1; const t = (T[u] ||= { pts: [], n: null }); if (t.n === l.n && t.off === 0) continue;
-        const a = String(l.p || '').split(',').map(Number), pts = []; for (let i = 0; i + 1 < a.length && i < 160; i += 2) if (isFinite(a[i]) && isFinite(a[i + 1])) pts.push([a[i], a[i + 1]]); if (!pts.length) continue;
-        const n = +l.n || 0, d = Math.min(Math.max(+l.d || 80, 16), 400); if (t.off) { t.pts = []; t.lag = null; } t.n = l.n; t.m = l.m; t.off = 0; t.p = store.game.players?.[u.split('_')[0]];
-        // Played by the clock of the sender, a moment later. The wait grows as soon as a parcel comes too late, and shrinks slowly while the connection is steady.
-        const need = now - (n - d) + 12; t.lag = t.lag == null ? need + 60 : Math.max(need, t.lag - 2); if (t.lag > need + 500) t.lag = need + 60;
-        const last = t.pts.at(-1), end = last ? last[2] : 0, from = Math.max(end, n - d + t.lag), span = Math.max(12, n + t.lag - from);
-        if (last && from - end > 30) t.pts.push([last[0], last[1], from - 1]);
-        pts.forEach((q, i) => t.pts.push([q[0], q[1], from + (span * (i + (last ? 1 : 0))) / pts.length]));
-      }
-      for (const u in T) if (!there[u] && !T[u].off) T[u].off = Math.min(now + 400, Math.max(now, T[u].pts.at(-1)?.[2] || 0)) + (u === 'me' ? 0 : 1);
-      if (!raf && Object.keys(T).length) raf = requestAnimationFrame(frame);
-    };
-    /** Where the pointer is right now: between the last point that is due and the next one. */
-    const head = (t, now) => { let i = t.pts.length - 1; while (i > 0 && t.pts[i][2] > now) i--; const a = t.pts[i], b = t.pts[i + 1]; if (!a || a[2] > now) return null; const f = b ? (now - a[2]) / (b[2] - a[2] || 1) : 0; return { i, x: b ? a[0] + (b[0] - a[0]) * f : a[0], y: b ? a[1] + (b[1] - a[1]) * f : a[1], at: b ? now : a[2] }; };
-    /** A smooth curve through the middles of the points, cut into short pieces: [x, y, time]. */
-    const curve = (t, h, now, c) => {
-      const p = []; for (let i = 0; i <= h.i; i++) if (now - t.pts[i][2] < TRAIL + 120) p.push(t.pts[i]); p.push([h.x, h.y, h.at]); if (p.length < 2) return [];
-      const S = p.map(q => [q[0] * c.k + c.x, q[1] * c.k + c.y, q[2]]), mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], out = [S[0]]; let a = S[0];
-      for (let i = 1; i < S.length; i++) { const q = i < S.length - 1 ? S[i] : mid(a, S[i]), z = i < S.length - 1 ? mid(S[i], S[i + 1]) : S[i], n = Math.min(24, Math.max(1, Math.ceil((Math.hypot(q[0] - a[0], q[1] - a[1]) + Math.hypot(z[0] - q[0], z[1] - q[1])) / 4))); for (let s = 1; s <= n; s++) { const f = s / n, g = 1 - f; out.push([0, 1, 2].map(d => g * g * a[d] + 2 * f * g * q[d] + f * f * z[d])); } a = z; }
-      return out;
-    };
-    const frame = () => {
-      raf = 0; const now = performance.now(), c = cam.current, on = []; let n = 0;
-      for (const u in T) {
-        const t = T[u]; let k = 0; while (k < t.pts.length - 2 && now - t.pts[k + 1][2] > TRAIL + 120) k++; if (k) t.pts.splice(0, k);
-        if (t.off && now > t.off + (t.m === 'trail' ? TRAIL : 0)) { t.el?.root.remove(); t.el?.name.remove(); delete T[u]; continue; }
-        const h = t.pts.length && head(t, now); if (!h) continue; const e = (t.el ||= build()), show = !t.off || now < t.off, X = (h.x * c.k + c.x).toFixed(1), Y = (h.y * c.k + c.y).toFixed(1), col = t.p?.color || '#CF952F';
-        if (e.col !== col) { e.col = col; e.root.style.setProperty('--c', col); e.name.style.setProperty('--c', col); }
-        // The trail goes into a few paths by thickness, from the thin old end to the thick new one.
-        const l = t.m === 'trail' ? curve(t, h, now, c) : [], D = Array(N).fill(''); let was = -1, v = 0.08; n = Math.max(n, l.length);
-        for (let i = 1; i < l.length; i++) { const a = 1 - (now - l[i][2]) / TRAIL; if (a <= 0) continue; v = Math.min(a, v + Math.hypot(l[i][0] - l[i - 1][0], l[i][1] - l[i - 1][1]) / 130); /* it swells gradually, also after a pause */ const w = Math.min(N - 1, Math.floor(v * N)); if (w !== was) { D[w] += `M${l[i - 1][0].toFixed(1)} ${l[i - 1][1].toFixed(1)}`; was = w; } D[w] += `L${l[i][0].toFixed(1)} ${l[i][1].toFixed(1)}`; }
-        D.forEach((d, i) => { if (e.a.p[i].D !== d) { e.a.p[i].D = d; e.a.p[i].setAttribute('d', d); e.b.p[i].setAttribute('d', d); } });
-        for (const q of e.d) { q.style.display = show ? '' : 'none'; q.setAttribute('cx', X); q.setAttribute('cy', Y); }
-        const nm = show && u !== 'me' ? t.p?.name || '' : ''; if (e.nm !== nm) { e.nm = nm; e.name.textContent = nm; e.name.style.display = nm ? '' : 'none'; } if (nm) e.name.style.transform = `translate(${+X + 14}px,${+Y + 9}px)`;
-        if (show) on.push(u === 'me' ? 'me' : t.p?.name);
-      }
-      el.dataset.on = on.join(','); el.dataset.trail = n; if (Object.keys(T).length) raf = requestAnimationFrame(frame);
-    };
-    tick.current = feed; store.laserSubs.add(feed); feed(); return () => { store.laserSubs.delete(feed); cancelAnimationFrame(raf); };
-  }, [store]);
-  return <div ref={ref} class="lasers" aria-hidden="true" />;
-}
 function Minimap({ L, cam, vp, reg, go, live }) {
   const f = useForce(); useEffect(() => { reg(f); return () => reg(() => {}); }, []);
   const pad = 60, W = L.w + pad * 2, H = Math.max(L.h, 320) + pad * 2, c = cam.current, vw = vp.current?.clientWidth || 1, vh = vp.current?.clientHeight || 1, svg = useRef();
   const hit = e => { if (e.type === 'pointermove' && !e.buttons) return; const b = svg.current.getBoundingClientRect(), k = Math.min(b.width / W, b.height / H), ox = (b.width - W * k) / 2, oy = (b.height - H * k) / 2; go((e.clientX - b.left - ox) / k - pad, (e.clientY - b.top - oy) / k - pad); };
-  return <svg ref={svg} class="minimap panel" viewBox={`${-pad} ${-pad} ${W} ${H}`} onPointerDown={hit} onPointerMove={hit} role="img" aria-label="Minimap">
+  return <Box tag="svg" kind="pop" r={svg} class="minimap panel" viewBox={`${-pad} ${-pad} ${W} ${H}`} onPointerDown={hit} onPointerMove={hit} role="img" aria-label="Minimap">
     {Object.values(L.at).map(r => <rect key={r.c.id} x={r.x} y={r.y} width={r.w} height={r.h} rx="10" class={'m ' + (r.c.tone || '')} style={live[r.c.id] ? { stroke: live[r.c.id].color, strokeWidth: 22 } : null} />)}
     <rect class="mv" x={-c.x / c.k} y={-c.y / c.k} width={vw / c.k} height={vh / c.k} rx="14" />
-  </svg>;
+  </Box>;
 }

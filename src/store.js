@@ -299,14 +299,22 @@ export class CloudStore extends Base {
     this.nextC = c; if (this.ct) return;
     this.ct = setTimeout(() => { this.ct = 0; this.f.D.set(this.path(`live/${this.id}/c/${this.cid}`), this.nextC).catch(() => {}); }, 110);
   }
-  /** The laser: the points since the last send, never stored. null switches it off. */
+  /**
+   * The laser, never stored. Every parcel has the points since the last one, and the ones before that once more, in case a parcel gets lost.
+   * m: kind, k: number of the stroke, s: number of the parcel, p: points, c: how many of them are repeated, n: when, d: how long it took (e: with the repeated ones), x: the stroke is over.
+   */
   laser(p) {
     if (!this.f || !this.pid || this.stale || Object.keys(this.peers).length < 2) return; const r = this.path(`live/${this.id}/l/${this.cid}`);
-    const send = () => { const q = this.lq; this.lq = null; if (!q) return; while (q.p.length > 48) q.p = q.p.filter((_, i) => i === q.p.length - 1 || i % 2 === 0); const now = performance.now(); this.lastL = q.p.at(-1); this.lastAt = now; this.f.D.set(r, { m: q.m, n: Date.now(), d: Math.round(now - q.t), p: q.p.map(a => a.join(',')).join(',') }).catch(() => {}); };
-    if (!p) { clearTimeout(this.lt); this.lt = 0; send(); this.lastL = null; this.f.D.remove(r).catch(() => {}); return; }
+    const send = over => {
+      const q = this.lq, now = performance.now(), old = this.lold; this.lq = null; if (!q && !(over && old)) return; const pts = q ? q.p : []; while (pts.length > 48) { const z = pts.filter((_, i) => i === pts.length - 1 || i % 2 === 0); pts.length = 0; pts.push(...z); }
+      const t = q ? q.t : now; this.lastL = pts.at(-1) || this.lastL; this.lastAt = now; this.lold = pts.length ? { p: pts, t } : old; this.ls = (this.ls || 0) + 1;
+      this.f.D.set(r, { m: q ? q.m : this.lm, k: this.lk || 0, s: this.ls, n: Date.now(), d: Math.round(now - t), e: Math.round(now - (old ? old.t : t)), c: old ? old.p.length : 0, p: [...(old ? old.p : []), ...pts].map(a => a.join(',')).join(','), ...(over && { x: 1 }) }).catch(() => {});
+    };
+    if (!p) { clearTimeout(this.lt); this.lt = 0; send(1); this.lastL = this.lold = null; this.lk = (this.lk || 0) + 1; clearTimeout(this.lgone); this.lgone = setTimeout(() => this.f?.D.remove(r).catch(() => {}), 1500); return; }
+    clearTimeout(this.lgone); this.lm = p.m;
     const a = [Math.round(p.x * 10) / 10, Math.round(p.y * 10) / 10], b = this.lq?.p.at(-1) || this.lastL; if (b && Math.hypot(a[0] - b[0], a[1] - b[1]) < (p.gap || 1)) return;
-    const now = performance.now(); this.lq ||= { m: p.m, p: [], t: now - (this.lastAt || 0) < 50 ? this.lastAt : now }; // while it keeps moving, no time is lost between two parcels
-     this.lq.p.push(a); if (this.lt) return;
+    const now = performance.now(); this.lq ||= { m: p.m, p: [], t: now - (this.lastAt || 0) < 50 && this.lold ? this.lastAt : now }; // while it keeps moving, no time is lost between two parcels
+    this.lq.p.push(a); if (this.lt) return;
     this.lt = setTimeout(() => { this.lt = 0; send(); }, 80);
   }
   setPrivateNote(id, n) { return this.f.D.set(this.path(`private/${this.id}/${this.uid}/${id}`), tidy(n)); }

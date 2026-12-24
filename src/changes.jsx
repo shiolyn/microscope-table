@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { ChevronDown, ChevronRight, RotateCcw, Info, History, Maximize2, X } from 'lucide-preact';
+import { Box } from './motion.jsx';
 import * as M from './model.js';
 import { cap, lang, locale, loc } from './i18n.js';
 import { useT, Avatar, Modal, Seg, ask, toast, plural } from './core.jsx';
@@ -94,5 +95,5 @@ export function Changes() {
 }
 /** The small version at the side, next to whatever is on screen. */
 export function HistoryPanel() {
-  const { store, ui } = useT(); return <section class="panel dock hist" aria-label="Latest changes"><header class="phead"><span class="kind"><History />{HISTORY_TITLE(store.game, ui.s.changesOf)}</span><span class="grow" /><button class="icon ghost" title="Open it large" aria-label="Open it large" onClick={() => ui.set({ hist: false, dlg: 'changes' })}><Maximize2 /></button><button class="icon ghost" aria-label="Close" onClick={() => ui.set({ hist: false, changesOf: null })}><X /></button></header><div class="pbody"><List small /></div></section>;
+  const { store, ui } = useT(); return <Box tag="section" kind="dock" class="panel dock hist" aria-label="Latest changes"><header class="phead"><span class="kind"><History />{HISTORY_TITLE(store.game, ui.s.changesOf)}</span><span class="grow" /><button class="icon ghost" title="Open it large" aria-label="Open it large" onClick={() => ui.set({ hist: false, dlg: 'changes' })}><Maximize2 /></button><button class="icon ghost" aria-label="Close" onClick={() => ui.set({ hist: false, changesOf: null })}><X /></button></header><div class="pbody"><List small /></div></Box>;
 }

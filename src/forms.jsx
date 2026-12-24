@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { ArrowLeft, ArrowRight, BookOpen, Dices, Link2, Pencil, Plus, Trash2, Clapperboard, X, ArrowUp, ArrowDown, Info } from 'lucide-preact';
+import { Box } from './motion.jsx';
 import * as M from './model.js';
 import { loc } from './i18n.js';
 import { useT, Field, Text, TonePick, Chips, AddLine, Tone, Seg, Who, ask, toast, KIND, plural } from './core.jsx';
@@ -81,7 +82,7 @@ export function CardForm({ kind, at }) {
   };
   const ok = f.title.trim() && f.tone;
   const focus = g.focuses?.[curFocus(g)]?.text;
-  return <section class="panel dock form" aria-label={`New ${KIND[kind]}`}>
+  return <Box tag="section" kind="dock" class="panel dock form" aria-label={`New ${KIND[kind]}`}>
     <FormHead title={`New ${KIND[kind]}`} onClose={close} />
     <div class="pbody">
       <Secret />
@@ -93,7 +94,7 @@ export function CardForm({ kind, at }) {
       <CodexLinks value={f.links} onChange={v => set({ links: v })} />
     </div>
     <footer class="pfoot"><button class="btn" onClick={close}>Close, keep draft</button><button class="btn primary" disabled={!ok} title={ok ? '' : 'Add a title and a tone first'} onClick={add}>Add {KIND[kind]}</button></footer>
-  </section>;
+  </Box>;
 }
 
 export function SceneForm({ at }) {
@@ -119,7 +120,7 @@ export function SceneForm({ at }) {
   const list2 = (key, label, hint) => { const cur = M.vals(f[key]), add2 = t => set({ [key]: { ...f[key], [M.rid(5)]: { t } } }), ex = {}; M.vals(g.codex).forEach(e => { if ([...cur, ...M.vals(f[key === 'banned' ? 'required' : 'banned'])].some(x => x.t === e.name)) ex[e.id] = true; }); return <div class="field"><span class="lab">{label}</span>
     <Chips cls={key === 'banned' ? 'no' : 'req'} items={cur.map(x => ({ id: x.id, label: x.t }))} onRemove={id => { const v = { ...f[key] }; delete v[id]; set({ [key]: v }); }} />
     {cur.length < 2 && <Picker cats={who} exclude={ex} onPick={e => add2(e.name)} onNew={add2} placeholder="Person or group" />}<small>{hint}</small></div>; };
-  return <section class="panel dock form" aria-label="New Scene">
+  return <Box tag="section" kind="dock" class="panel dock form" aria-label="New Scene">
     <FormHead title="New Scene" onClose={close} />
     <div class="pbody">
       <Seg label="How to make this Scene" value={how} onChange={v => set({ how: v })} options={solo ? [['dictate', 'Dictate'], ['play', 'Journal']] : [['play', 'Play it together'], ['dictate', 'Dictate']]} />
@@ -142,7 +143,7 @@ export function SceneForm({ at }) {
       <CodexLinks value={f.links} onChange={v => set({ links: v })} />
     </div>
     <footer class="pfoot"><button class="btn" onClick={close}>Close, keep draft</button><button class="btn primary" disabled={!ok} onClick={add}>{play ? (solo ? 'Open the Stage' : 'Start Scene') : 'Add Scene'}</button></footer>
-  </section>;
+  </Box>;
 }
 
 export function EditForm({ id }) {
@@ -156,7 +157,7 @@ export function EditForm({ id }) {
     for (const k of c.type === 'scene' ? ['question', 'setting', 'text', 'answer', 'tone', 'links'] : ['title', 'desc', 'tone', 'link', 'links']) if (JSON.stringify(f[k] ?? null) !== JSON.stringify(c[k] ?? null)) p[b + k] = typeof f[k] === 'string' ? f[k].trim() : f[k] ?? null;
     if (Object.keys(p).length) { if (!store.allowed(p)) return; store.commit(p); toast('Card saved.', ['Undo', () => store.undo()]); } close();
   };
-  return <section class="panel dock form" aria-label="Edit card">
+  return <Box tag="section" kind="dock" class="panel dock form" aria-label="Edit card">
     <FormHead title={`Edit ${KIND[c.type]}`} onClose={close} />
     <div class="pbody">
       <p class="hint">For fixing wording. What the table already heard stays true.</p>
@@ -174,7 +175,7 @@ export function EditForm({ id }) {
       <CodexLinks value={f.links} onChange={v => set({ links: v })} />
     </div>
     <footer class="pfoot"><button class="btn" onClick={close}>Cancel</button><button class="btn primary" onClick={save}>Save</button></footer>
-  </section>;
+  </Box>;
 }
 
 export function removeCard(store, id) {
@@ -208,7 +209,7 @@ export function CardTools({ id }) {
 export function Inspector({ id }) {
   const t = useT(), { store, ui } = t, g = store.game, c = M.cardOf(g, id); if (!c || c.type === 'entry') return null;
   const kids = c.type === 'period' ? M.eventsOf(g, id) : c.type === 'event' ? M.scenesOf(g, id) : [], ents = M.entriesOn(g, c);
-  return <section class="panel dock" aria-label="Card details">
+  return <Box tag="section" kind="dock" class="panel dock" aria-label="Card details">
     <header class="phead"><span class="kind"><Tone t={c.tone} />{KIND[c.type]}{c.bookend ? `, ${loc(c.bookend)}` : ''}</span><button class="icon ghost" aria-label="Close" onClick={() => ui.set({ sel: null })}><X /></button></header>
     <div class="pbody">
       <h3 class="serif big">{M.cardName(c)}</h3>
@@ -222,7 +223,7 @@ export function Inspector({ id }) {
       <p class="meta">{c.by && g.players?.[c.by] ? <>Added by <Who p={g.players[c.by]} /></> : 'Made together during setup'}{c.focus && g.focuses?.[c.focus] ? <> under the Focus "{g.focuses[c.focus].text}"</> : null}</p>
     </div>
     <CardTools id={id} />
-  </section>;
+  </Box>;
 }
 
 // ---------- Focus and Legacy ----------
@@ -231,11 +232,11 @@ export function FocusForm() {
   useEffect(() => { store.setAct({ k: 'write', kind: 'focus' }); return () => store.setAct(null); }, []);
   const old = [...new Set([...M.vals(g.legacies).map(l => l.text), ...M.sorted(g.focuses, 'at').map(f => f.text)])];
   const go = () => { if (!store.allowed({ turn: 1 })) return; const id = M.rid(); store.commit({ ['focuses/' + id]: { text: v.t.trim(), by: store.pid, round: g.turn.round, at: Date.now() }, 'turn/focus': id, 'turn/step': 'make', 'turn/i': 0, 'turn/made': null }); drop(); ui.set({ panel: null }); };
-  return <section class="panel dock form" aria-label="Choose the Focus"><FormHead title="Choose the Focus" onClose={() => ui.set({ panel: null })} />
+  return <Box tag="section" kind="dock" class="panel dock form" aria-label="Choose the Focus"><FormHead title="Choose the Focus" onClose={() => ui.set({ panel: null })} />
     <div class="pbody"><p class="hint">Everything made this round has to relate to it. One person or one incident works better than a big idea. It can be brand new.</p>
       <Field label="Focus"><Text value={v.t} autofocus maxLength={120} onInput={t => set({ t })} placeholder="The last days of Queen Isolde" onKeyDown={e => e.key === 'Enter' && v.t.trim() && go()} /></Field>
       {old.length > 0 && <div class="field"><span class="lab">Return to something</span><div class="sugg">{old.slice(0, 8).map(o => <button key={o} onClick={() => set({ t: o })}>{o}</button>)}</div></div>}
-    </div><footer class="pfoot"><span class="grow" /><button class="btn primary" disabled={!v.t.trim()} onClick={go}>Set Focus</button></footer></section>;
+    </div><footer class="pfoot"><span class="grow" /><button class="btn primary" disabled={!v.t.trim()} onClick={go}>Set Focus</button></footer></Box>;
 }
 export function LegacyForm() {
   const { store, ui } = useT(), g = store.game, me = store.pid, solo = M.seats(g).length === 1;
@@ -253,12 +254,12 @@ export function LegacyForm() {
     store.commit(p); ui.set({ panel: null });
   };
   const known = M.vals(g.codex).some(e => M.fold(e.name) === M.fold(f.t));
-  return <section class="panel dock form" aria-label="Choose a Legacy"><FormHead title="Choose a Legacy" onClose={() => ui.set({ panel: null })} />
+  return <Box tag="section" kind="dock" class="panel dock form" aria-label="Choose a Legacy"><FormHead title="Choose a Legacy" onClose={() => ui.set({ panel: null })} />
     <div class="pbody"><p class="hint">Pick something specific that appeared during this Focus and that you want to see again. You are not making anything new.</p>
       <div class="field"><span class="lab">From this round</span><div class="sugg">{opts.map(o => <button key={o} class={f.t === o ? 'on' : ''} onClick={() => set({ ...f, t: o })}>{o}</button>)}</div></div>
       <Field label="Legacy"><Text value={f.t} maxLength={90} onInput={t => set({ ...f, t })} /></Field>
       {full && (solo ? <Field label="Replaces" hint={`You keep up to ${cap} Legacies. Change this in Settings.`}><select value={f.drop} onChange={e => set({ ...f, drop: e.currentTarget.value })}>{mine.map(l => <option value={l.id} key={l.id}>{l.text}</option>)}</select></Field> : <p class="note"><Info />This replaces your Legacy "{mine[0].text}". Someone else can pick it up by dropping their own.</p>)}
       {f.t.trim() && !known && <div class="field"><label class="check"><input type="checkbox" checked={f.codex} onChange={e => set({ ...f, codex: e.currentTarget.checked })} />Also add it to Worldbuilding as</label><select aria-label="Category" value={f.cat} onChange={e => set({ ...f, cat: e.currentTarget.value })}>{Object.entries(M.CAT_ONE).map(([k, l]) => <option value={k} key={k}>{l}</option>)}</select></div>}
-    </div><footer class="pfoot"><button class="btn" onClick={() => { store.commit(M.endTurnPatch(g)); ui.set({ panel: null }); }}>{mine.length ? 'Keep what I have' : 'Skip'}</button><button class="btn primary" disabled={!f.t.trim()} onClick={go}>Set Legacy</button></footer></section>;
+    </div><footer class="pfoot"><button class="btn" onClick={() => { store.commit(M.endTurnPatch(g)); ui.set({ panel: null }); }}>{mine.length ? 'Keep what I have' : 'Skip'}</button><button class="btn primary" disabled={!f.t.trim()} onClick={go}>Set Legacy</button></footer></Box>;
 }
 export { BookOpen, Link2, Dices };

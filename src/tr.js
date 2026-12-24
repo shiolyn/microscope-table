@@ -216,7 +216,19 @@ Search :: Ara
 
 # Sol sütun
 Current focus :: Şu anki Focus
-Chosen by {0}, round {1} :: Seçen: {0}, {1}. tur
+Chosen by {0} • Round {1} :: Seçen: {0} • {1}. tur
+from here :: buradan
+towards here :: buraya doğru
+Show everything again :: Hepsini yeniden göster
+Show the cards made for this Focus :: Bu Focus'la yazılan kartları göster
+It can be changed while a session runs. :: Oturum açıkken değiştirilebilir.
+The sentence at the top of the table. :: Masanın en üstünde yazan cümle.
+Narrower cards :: Kartları daralt
+Back to 100% :: %100'e dön
+Wider cards :: Kartları genişlet
+The whole history :: Bütün tarih
+Back to the cards :: Kartlara dön
+See the whole history at once :: Bütün tarihi tek ekranda gör
 Setting up :: Kurulum
 Not chosen yet :: Henüz seçilmedi
 The first Focus comes after setup :: İlk Focus kurulumdan sonra gelir
