@@ -233,9 +233,10 @@ Setting up :: Kurulum
 Not chosen yet :: Henüz seçilmedi
 The first Focus comes after setup :: İlk Focus kurulumdan sonra gelir
 {0} is the Lens, round {1} :: Lens: {0}, {1}. tur
-Fold Palette and Legacies :: Palette ve Legacy'leri katla
-Open Palette and Legacies :: Palette ve Legacy'leri aç
-Palette and Legacies :: Palette ve Legacy'ler
+Fold the Compass :: Compass'ı kapat
+Open the Compass :: Compass'ı aç
+Palette, Legacies and earlier Focuses :: Palette, Legacy'ler ve geçmiş Focus'lar
+Compass :: Compass
 Yes, allowed :: Evet, serbest
 No, banned :: Hayır, yasak
 Nothing added. :: Eklenen yok.
