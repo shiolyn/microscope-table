@@ -91,10 +91,13 @@ export function Canvas() {
     vp.current.style.backgroundPosition = `${c.x}px ${c.y}px`; vp.current.style.backgroundSize = `${24 * Math.max(c.k, 0.5)}px ${24 * Math.max(c.k, 0.5)}px`;
     mapSubs.current(); t.camTick?.();
   };
+  // While the table moves the browser may reuse its picture of it, which is quick. Once it rests, everything is drawn fresh at the new size, so text is sharp at any zoom.
+  const restT = useRef(0), stir = () => { const w = world.current; if (!w) return; if (!restT.current) w.classList.add('moving'); clearTimeout(restT.current); restT.current = setTimeout(() => { restT.current = 0; const c = cam.current; c.x = Math.round(c.x); c.y = Math.round(c.y); world.current?.classList.remove('moving'); paint(); }, 160); };
+  useEffect(() => () => clearTimeout(restT.current), []);
   t.cam = cam;
   const insets = () => { const W = vp.current.clientWidth, H = vp.current.clientHeight, wide = W > 900; return { l: wide ? (S.left ? 312 : 76) : 14, r: wide ? (S.panel || S.sel || S.hist || M.activeScene(g) ? 376 : 24) : 14, t: wide ? 158 : 128, b: wide ? 104 : 150, W, H }; };
   const fit = () => { const L = LR.current, i = insets(), aw = i.W - i.l - i.r, ah = i.H - i.t - i.b, k = Math.max(i.W > 900 ? 0.45 : 0.55, Math.min(1.1, aw / L.w, Math.max(ah / L.h, 0.8))); const c = cam.current; c.k = k; c.x = L.w * k < aw ? i.l + (aw - L.w * k) / 2 : i.l; c.y = i.t + Math.max(0, Math.min(60, (ah - L.h * k) / 2)); c.ready = true; setZoom(k); paint(); };
-  const zoomAt = (k, px, py) => { const c = cam.current; c.auto = false; k = Math.max(0.25, Math.min(2, k)); c.x = px - (px - c.x) * (k / c.k); c.y = py - (py - c.y) * (k / c.k); c.k = k; setZoom(k); paint(); };
+  const zoomAt = (k, px, py) => { const c = cam.current; c.auto = false; k = Math.max(0.25, Math.min(2, k)); c.x = px - (px - c.x) * (k / c.k); c.y = py - (py - c.y) * (k / c.k); c.k = k; setZoom(k); stir(); paint(); };
   const zoomBy = f => zoomAt(cam.current.k * f, vp.current.clientWidth / 2, vp.current.clientHeight / 2);
   useLayoutEffect(() => { if (!cam.current.ready) { const saved = t.savedCam; if (saved) { Object.assign(cam.current, saved); setZoom(saved.k); paint(); } else { fit(); cam.current.auto = true; } } else if (cam.current.auto && cam.current.sig !== L.w + 'x' + L.h) { cam.current.sig = L.w + 'x' + L.h; fit(); } else paint(); });
   useEffect(() => () => { t.savedCam = { ...cam.current }; }, []);
@@ -111,17 +114,19 @@ export function Canvas() {
   const drop = (id, n) => { n.private && store.kind === 'cloud' ? store.setPrivateNote(id, null) : store.commit({ ['notes/' + id]: null }); setSelNote(null); };
   const notes = { ...(g.notes || {}), ...(store.kind === 'cloud' ? store.mine : {}) };
 
-  const tap = useRef(0), mineL = useRef(null), laserTick = useRef(null), shine = p => { const x = Math.round(p.x), y = Math.round(p.y); mineL.current = { m: S.laser, x, y }; laserTick.current?.(); store.laser({ m: S.laser, x, y }); };
+  const tap = useRef(0), mineL = useRef(null), laserTick = useRef(null), shine = e => { // fast mice report several places per frame; all of them make the curve
+    const b = vp.current.getBoundingClientRect(), c = cam.current, l = e.getCoalescedEvents?.() || [], at = (l.length ? l : [e]).map(v => [(v.clientX - b.left - c.x) / c.k, (v.clientY - b.top - c.y) / c.k]);
+    mineL.current = { m: S.laser, pts: [...(mineL.current?.pts || []), ...at] }; laserTick.current?.(); at.forEach(q => store.laser({ m: S.laser, x: q[0], y: q[1], gap: 2 / c.k })); };
   const down = e => {
     if (e.target.closest('[data-ui]')) return; const p = pos(e);
     pts.current.set(e.pointerId, p); if (['pen', 'arrow'].includes(ui.s.tool) && e.button === 0) vp.current.setPointerCapture?.(e.pointerId);
-    if (pts.current.size === 2) { const [a, b] = [...pts.current.values()]; if (drag.current?.m === 'laser') { mineL.current = null; store.laser(null); } drag.current = { m: 'pinch', d: Math.hypot(a.sx - b.sx, a.sy - b.sy), k: cam.current.k, cx: (a.sx + b.sx) / 2, cy: (a.sy + b.sy) / 2 }; setCur(null); return; }
+    if (pts.current.size === 2) { const [a, b] = [...pts.current.values()]; if (drag.current?.m === 'laser') { vp.current.classList.remove('shining'); mineL.current = null; laserTick.current?.(); store.laser(null); } drag.current = { m: 'pinch', d: Math.hypot(a.sx - b.sx, a.sy - b.sy), k: cam.current.k, cx: (a.sx + b.sx) / 2, cy: (a.sy + b.sy) / 2 }; setCur(null); return; }
     const ah = e.target.dataset?.ah; if (ah && selNote && notes[selNote] && mayTouch(notes[selNote])) { vp.current.setPointerCapture?.(e.pointerId); drag.current = { m: 'ah', h: ah, id: selNote, n: notes[selNote] }; return; }
     const rot = e.target.closest('[data-rot]'); if (rot && selNote && mayTouch(notes[selNote])) { e.preventDefault(); vp.current.setPointerCapture?.(e.pointerId); const b = rot.closest('.note-c').getBoundingClientRect(), v = vp.current.getBoundingClientRect(), cx = b.left + b.width / 2 - v.left, cy = b.top + b.height / 2 - v.top; drag.current = { m: 'rot', id: selNote, n: notes[selNote], cx, cy, a: Math.atan2(p.sy - cy, p.sx - cx) }; return; }
     const tool = e.button === 1 || e.button === 2 ? 'pan' : ui.s.tool, noteEl = e.target.closest('[data-note]'); // read live, because a fast click can come before the redraw
     if (tool !== S.tool && !['pan', 'select'].includes(tool) && e.target.closest('.card')) { const el = vp.current, stop = x => x.stopPropagation(); el.addEventListener('click', stop, true); addEventListener('pointerup', () => setTimeout(() => el.removeEventListener('click', stop, true), 0), { once: true }); }
     if (tool === 'select' && noteEl && !isTyping(e)) { const id = noteEl.dataset.note, n = notes[id]; if (!mayTouch(n)) { drag.current = { m: 'pan', p, x: cam.current.x, y: cam.current.y, moved: false, bg: true, locked: n }; return; } setSelNote(id); drag.current = { m: 'note', id, n, p }; return; }
-    if (tool === 'laser') { drag.current = { m: 'laser' }; vp.current.setPointerCapture?.(e.pointerId); shine(p); return; }
+    if (tool === 'laser') { drag.current = { m: 'laser' }; vp.current.setPointerCapture?.(e.pointerId); vp.current.classList.add('shining'); shine(e); return; }
     if (tool === 'pen') { drag.current = { m: 'pen', pts: [[p.x, p.y]] }; setCur({ pen: [[p.x, p.y]] }); return; }
     if (tool === 'arrow') { drag.current = { m: 'arrow', from: p, to: p }; return; }
     if (tool === 'sticky' || tool === 'text') { const id = M.rid(); drag.current = { m: 'place', id }; save(id, { type: tool, ...anchorOf(L, p.x, p.y), t: '', by: store.pid, at: Date.now(), color: tool === 'sticky' ? 0 : null, rot: tool === 'sticky' ? [-4, -3, -2, 2, 3, 4][Math.floor(Math.random() * 6)] : null, private: tool === 'sticky' && store.kind === 'cloud' ? true : null }); setSelNote(id); ui.set({ tool: 'select' }); e.preventDefault(); return; }
@@ -131,8 +136,8 @@ export function Canvas() {
     const p = pos(e); store.moveCursor(drag.current?.m === 'laser' ? null : { x: Math.round(p.x), y: Math.round(p.y) });
     if (pts.current.has(e.pointerId)) pts.current.set(e.pointerId, p); const q = drag.current; if (!q) return;
     if (q.m === 'pinch' && pts.current.size >= 2) { const [a, b] = [...pts.current.values()], cx = (a.sx + b.sx) / 2, cy = (a.sy + b.sy) / 2; cam.current.x += cx - q.cx; cam.current.y += cy - q.cy; q.cx = cx; q.cy = cy; zoomAt(q.k * Math.hypot(a.sx - b.sx, a.sy - b.sy) / q.d, cx, cy); return; }
-    if (q.m === 'pan') { const dx = p.sx - q.p.sx, dy = p.sy - q.p.sy; if (!q.moved && Math.hypot(dx, dy) < 5) return; cam.current.auto = false; if (!q.moved) { q.moved = true; vp.current.setPointerCapture?.(e.pointerId); } vp.current.classList.add('grabbing'); cam.current.x = q.x + dx; cam.current.y = q.y + dy; paint(); }
-    if (q.m === 'laser') shine(p);
+    if (q.m === 'pan') { const dx = p.sx - q.p.sx, dy = p.sy - q.p.sy; if (!q.moved && Math.hypot(dx, dy) < 5) return; cam.current.auto = false; if (!q.moved) { q.moved = true; vp.current.setPointerCapture?.(e.pointerId); } vp.current.classList.add('grabbing'); cam.current.x = q.x + dx; cam.current.y = q.y + dy; stir(); paint(); }
+    if (q.m === 'laser') shine(e);
     if (q.m === 'pen') { const l = q.pts.at(-1); if (Math.hypot(p.x - l[0], p.y - l[1]) > 3 / cam.current.k) { q.pts.push([p.x, p.y]); setCur({ pen: [...q.pts] }); } }
     if (q.m === 'arrow') { q.to = p; setCur({ arrow: [q.from, p] }); }
     if (q.m === 'ah') { q.out = bendTo(L, q.n, q.h, p); setCur({ over: q.id, n: q.out }); }
@@ -142,7 +147,7 @@ export function Canvas() {
   const up = e => {
     pts.current.delete(e.pointerId); const q = drag.current; if (!q) return; if (q.m === 'pinch') { if (!pts.current.size) drag.current = null; return; }
     drag.current = null; vp.current.classList.remove('grabbing'); setCur(null);
-    if (q.m === 'laser') { mineL.current = null; laserTick.current?.(); store.laser(null); return; }
+    if (q.m === 'laser') { vp.current.classList.remove('shining'); mineL.current = null; laserTick.current?.(); store.laser(null); return; }
     if (q.m === 'pan' && q.moved) { const stop = ev => { ev.stopPropagation(); ev.preventDefault(); }; addEventListener('click', stop, true); setTimeout(() => removeEventListener('click', stop, true), 0); }
     if (q.m === 'pan' && !q.moved) { if (q.locked && store.canPlay) toast(`${g.players?.[q.locked.by]?.name || 'Its maker'} keeps this one to themselves.`); if (q.bg) { setSelNote(null); if (S.sel) ui.set({ sel: null }); document.activeElement?.blur?.(); } }
     if (q.m === 'pen' && q.pts.length > 2) { const [x0, y0] = q.pts[0], a = anchorOf(L, x0, y0); let s = q.pts; if (s.length > 160) { const f = s.length / 160; s = Array.from({ length: 160 }, (_, i) => q.pts[Math.floor(i * f)]); } save(M.rid(), { type: 'pen', ...a, path: s.map(([x, y]) => `${Math.round(x - x0)},${Math.round(y - y0)}`).join(' '), by: store.pid, at: Date.now() }); }
@@ -153,7 +158,7 @@ export function Canvas() {
     if (q.m === 'note' && q.d) { const r = resolve(L, q.n), n = { ...q.n, a: null, ...anchorOf(L, r.x + q.d[0], r.y + q.d[1]) }; delete n.id; if (n.end) { const z = resolve(L, n.end); if (z) n.end = anchorOf(L, z.x + q.d[0], z.y + q.d[1]); } save(q.id, n); }
   };
   useEffect(() => {
-    const el = vp.current, wheel = e => { if (e.target.closest('[data-ui] textarea')) return; e.preventDefault(); const p = pos(e); if (e.ctrlKey || e.metaKey) zoomAt(cam.current.k * Math.exp(-e.deltaY * 0.01), p.sx, p.sy); else if (e.deltaMode === 1 || (e.deltaX === 0 && !e.shiftKey && Math.abs(e.deltaY) >= 80 && Number.isInteger(e.deltaY))) zoomAt(cam.current.k * (e.deltaY < 0 ? 1.12 : 1 / 1.12), p.sx, p.sy); else { cam.current.auto = false; cam.current.x -= e.shiftKey && !e.deltaX ? e.deltaY : e.deltaX; cam.current.y -= e.shiftKey ? 0 : e.deltaY; paint(); } };
+    const el = vp.current, wheel = e => { if (e.target.closest('[data-ui] textarea')) return; e.preventDefault(); const p = pos(e); if (e.ctrlKey || e.metaKey) zoomAt(cam.current.k * Math.exp(-e.deltaY * 0.01), p.sx, p.sy); else if (e.deltaMode === 1 || (e.deltaX === 0 && !e.shiftKey && Math.abs(e.deltaY) >= 80 && Number.isInteger(e.deltaY))) zoomAt(cam.current.k * (e.deltaY < 0 ? 1.12 : 1 / 1.12), p.sx, p.sy); else { stir(); cam.current.auto = false; cam.current.x -= e.shiftKey && !e.deltaX ? e.deltaY : e.deltaX; cam.current.y -= e.shiftKey ? 0 : e.deltaY; paint(); } };
     el.addEventListener('wheel', wheel, { passive: false }); const menu = e => e.preventDefault(); el.addEventListener('contextmenu', menu);
     return () => { el.removeEventListener('wheel', wheel); el.removeEventListener('contextmenu', menu); };
   }, []);
@@ -189,9 +194,9 @@ export function Canvas() {
       {selNote && notes[selNote] && mayTouch(notes[selNote]) && !cur && ['pen', 'arrow'].includes(notes[selNote].type) && (() => { const { id, ...n } = notes[selNote], r = resolve(L, n), z = n.end && resolve(L, n.end); if (!r) return null; if (n.type === 'pen') return <button data-ui class="icon note-del" style={{ left: r.x, top: r.y - 34 }} aria-label="Delete drawing" onClick={() => drop(selNote, n)}><Trash2 /></button>;
         if (!z) return null; const c = ctrl(n, r, z), top = Math.min(r.y, z.y, (r.y + 2 * c.y + z.y) / 4), up = x => save(selNote, { ...n, ...x });
         return <div class="panel arrowbar" data-ui style={{ left: (r.x + z.x) / 2, top: top - 14 }}><Seg small label="Arrow line" value={n.line || 'dash'} onChange={v => up({ line: v })} options={[['solid', <i class="ln" title="Solid" />], ['dash', <i class="ln d" title="Dashed" />]]} /><button class="btn mini" title="Swap start and end" onClick={() => { const e = n.end, back = bend(n, r, z); save(selNote, { ...n, a: null, ...e, end: { a: n.a || null, x: n.x, y: n.y, ax: n.ax, ay: n.ay }, cx: -back.cx, cy: -back.cy }); }}><ArrowLeftRight />Reverse</button><button class="btn mini" onClick={() => up({ cx: 0, cy: 0 })} disabled={n.cx === 0 && n.cy === 0}><Spline />Straighten</button><button class="icon ghost danger" aria-label="Delete arrow" onClick={() => { drop(selNote, n); toast('Arrow deleted.', ['Undo', () => store.undo()]); }}><Trash2 /></button></div>; })()}
-      <Lasers mine={mineL} tick={laserTick} k={zoom} />
       <Cursors />
     </div>
+    <Lasers mine={mineL} tick={laserTick} cam={cam} />
     <div class="panel zoombar" data-ui>
       <button class="icon ghost" aria-label="Zoom out" onClick={() => zoomBy(1 / 1.2)}><Minus /></button><button class="pct" title="Fit the whole history" onClick={() => { fit(); cam.current.auto = true; }}>{Math.round(zoom * 100)}%</button><button class="icon ghost" aria-label="Zoom in" onClick={() => zoomBy(1.2)}><Plus /></button>
       <span class="vr" /><button class="ghost mapbtn" aria-expanded={map} onClick={() => setMap(!map)}><MapIcon />Minimap{map ? <ChevronDown /> : <ChevronUp />}</button><button class="icon ghost fitbtn" aria-label="Fit the whole history" title="Fit the whole history" onClick={() => { fit(); cam.current.auto = true; }}><Maximize /></button>
@@ -228,22 +233,65 @@ function Cursors() {
   if (store.kind !== 'cloud') return null; const g = store.game;
   return Object.entries(store.cursors).filter(([u, c]) => u !== store.cid && c && store.peers[u]).map(([u, c]) => { const p = g.players?.[store.peers[u].pid]; return p && <div class="cursor" key={u} style={{ transform: `translate(${c.x}px,${c.y}px)`, '--c': p.color }}><svg width="20" height="20" viewBox="0 0 20 20"><path d="M2 2l15 6-6.5 2.4L8 17z" /></svg><span>{p.name}</span></div>; });
 }
-/** Laser pointers. A dot follows the finger; a trail fades behind it. Nothing is drawn while nobody points. */
-const TRAIL = 900;
-function Lasers({ mine, tick, k }) {
-  const { store } = useT(), force = useForce(), T = useRef({}), raf = useRef(0);
-  const feed = () => {
-    const g = store.game, now = performance.now(), all = {}; if (mine.current) all.me = { m: mine.current.m, pts: [[mine.current.x, mine.current.y]], p: store.me };
-    for (const u in store.lasers) { if (u === store.cid) continue; const l = store.lasers[u], a = String(l.p || '').split(',').map(Number), pts = []; for (let i = 0; i + 1 < a.length; i += 2) if (isFinite(a[i]) && isFinite(a[i + 1])) pts.push([a[i], a[i + 1]]); if (pts.length) all[u] = { m: l.m, n: l.n, pts, p: g.players?.[u.split('_')[0]] }; }
-    for (const u in all) { const l = all[u], t = (T.current[u] ||= { pts: [] }); if (u !== 'me' && t.n === l.n) continue; t.n = l.n; t.m = l.m; t.p = l.p; t.on = true; const step = u === 'me' ? 0 : 90 / l.pts.length; l.pts.forEach(([x, y], i) => t.pts.push([x, y, now + i * step])); if (t.pts.length > 160) t.pts = t.pts.slice(-160); }
-    for (const u in T.current) if (!all[u]) T.current[u].on = false;
-    if (!raf.current) raf.current = requestAnimationFrame(frame);
-  };
-  const frame = () => { const now = performance.now(); let any = false; for (const u in T.current) { const t = T.current[u]; const last = t.pts.at(-1); t.pts = t.pts.filter(p => now - p[2] < TRAIL); if (!t.pts.length && t.on && last) t.pts = [last]; if (!t.on && (t.m !== 'trail' || !t.pts.length)) delete T.current[u]; else if (!t.on || t.pts.length > 1) any = true; } raf.current = any ? requestAnimationFrame(frame) : 0; force(); };
-  useEffect(() => { tick.current = feed; store.laserSubs.add(feed); feed(); return () => { store.laserSubs.delete(feed); cancelAnimationFrame(raf.current); }; }, [store]);
-  const l = Object.entries(T.current); if (!l.length) return null; const now = performance.now(), r = 1 / k;
-  return <><svg class="lasers" width="1" height="1" aria-hidden="true">{l.map(([u, t]) => { const v = t.pts.filter(p => p[2] <= now + 1), h = v.at(-1) || t.pts[0]; if (!h) return null; return <g key={u} style={{ '--c': t.p?.color || 'var(--glow)' }}>{t.m === 'trail' && v.slice(1).map((p, i) => { const a = Math.max(0, 1 - (now - p[2]) / TRAIL); return <line key={i} x1={v[i][0]} y1={v[i][1]} x2={p[0]} y2={p[1]} style={{ opacity: a * 0.85, strokeWidth: (2 + 5 * a) * r }} />; })}{t.on && <><circle class="halo" cx={h[0]} cy={h[1]} r={13 * r} /><circle cx={h[0]} cy={h[1]} r={5.5 * r} /></>}</g>; })}</svg>
-    {l.map(([u, t]) => { const h = t.pts.filter(p => p[2] <= now + 1).at(-1); return u !== 'me' && t.on && h && <span key={u} class="lname" style={{ left: h[0], top: h[1], '--c': t.p?.color, transform: `scale(${r}) translate(14px,8px)` }}>{t.p?.name}</span>; })}</>;
+/**
+ * Laser pointers, drawn above the table and outside of Preact, so nothing else has to redraw. Drawn as SVG and not on a
+ * full-size canvas: only the part around the pointer is painted again, which is a lot quicker without a good graphics card.
+ * Every track is a list of [x, y, time to show it]. Points from others come in small parcels and are played back at the
+ * pace they were made. A trail is made of solid pieces in one colour that get thinner with age, so no joints show.
+ */
+const TRAIL = 850;
+function Lasers({ mine, tick, cam }) {
+  const { store } = useT(), ref = useRef();
+  useEffect(() => {
+    const T = {}, el = ref.current; let raf = 0;
+    const N = 16, svg = (tag, to, at) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in at) e.setAttribute(k, at[k]); to.append(e); return e; };
+    const layer = (to, w) => ({ w, g: to, p: Array.from({ length: N }, (_, i) => svg('path', to, { 'stroke-width': Math.max(0.4, w * ((i + 0.6) / N) ** 1.25).toFixed(2) })) });
+    const build = () => { const root = svg('svg', el, {}), a = layer(svg('g', root, { opacity: 0.24 }), 17), b = layer(svg('g', root, {}), 7.5), name = document.createElement('span'); name.className = 'lname'; el.append(name); return { root, a, b, name, d: [svg('circle', a.g, { r: 12 }), svg('circle', b.g, { r: 5.5 }), svg('circle', b.g, { r: 2.2, class: 'hot' })] }; };
+    const feed = () => {
+      const now = performance.now(), m = mine.current, there = {};
+      if (m) { there.me = 1; const t = (T.me ||= { pts: [] }); if (t.off) t.pts = []; t.m = m.m; t.off = 0; t.p = store.me; for (const q of m.pts.splice(0)) t.pts.push([q[0], q[1], now]); }
+      for (const u in store.lasers) {
+        if (u === store.cid) continue; const l = store.lasers[u]; there[u] = 1; const t = (T[u] ||= { pts: [], n: null }); if (t.n === l.n && t.off === 0) continue;
+        const a = String(l.p || '').split(',').map(Number), pts = []; for (let i = 0; i + 1 < a.length && i < 160; i += 2) if (isFinite(a[i]) && isFinite(a[i + 1])) pts.push([a[i], a[i + 1]]); if (!pts.length) continue;
+        const n = +l.n || 0, d = Math.min(Math.max(+l.d || 80, 16), 400); if (t.off) { t.pts = []; t.lag = null; } t.n = l.n; t.m = l.m; t.off = 0; t.p = store.game.players?.[u.split('_')[0]];
+        // Played by the clock of the sender, a moment later. The wait grows as soon as a parcel comes too late, and shrinks slowly while the connection is steady.
+        const need = now - (n - d) + 12; t.lag = t.lag == null ? need + 60 : Math.max(need, t.lag - 2); if (t.lag > need + 500) t.lag = need + 60;
+        const last = t.pts.at(-1), end = last ? last[2] : 0, from = Math.max(end, n - d + t.lag), span = Math.max(12, n + t.lag - from);
+        if (last && from - end > 30) t.pts.push([last[0], last[1], from - 1]);
+        pts.forEach((q, i) => t.pts.push([q[0], q[1], from + (span * (i + (last ? 1 : 0))) / pts.length]));
+      }
+      for (const u in T) if (!there[u] && !T[u].off) T[u].off = Math.min(now + 400, Math.max(now, T[u].pts.at(-1)?.[2] || 0)) + (u === 'me' ? 0 : 1);
+      if (!raf && Object.keys(T).length) raf = requestAnimationFrame(frame);
+    };
+    /** Where the pointer is right now: between the last point that is due and the next one. */
+    const head = (t, now) => { let i = t.pts.length - 1; while (i > 0 && t.pts[i][2] > now) i--; const a = t.pts[i], b = t.pts[i + 1]; if (!a || a[2] > now) return null; const f = b ? (now - a[2]) / (b[2] - a[2] || 1) : 0; return { i, x: b ? a[0] + (b[0] - a[0]) * f : a[0], y: b ? a[1] + (b[1] - a[1]) * f : a[1], at: b ? now : a[2] }; };
+    /** A smooth curve through the middles of the points, cut into short pieces: [x, y, time]. */
+    const curve = (t, h, now, c) => {
+      const p = []; for (let i = 0; i <= h.i; i++) if (now - t.pts[i][2] < TRAIL + 120) p.push(t.pts[i]); p.push([h.x, h.y, h.at]); if (p.length < 2) return [];
+      const S = p.map(q => [q[0] * c.k + c.x, q[1] * c.k + c.y, q[2]]), mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], out = [S[0]]; let a = S[0];
+      for (let i = 1; i < S.length; i++) { const q = i < S.length - 1 ? S[i] : mid(a, S[i]), z = i < S.length - 1 ? mid(S[i], S[i + 1]) : S[i], n = Math.min(24, Math.max(1, Math.ceil((Math.hypot(q[0] - a[0], q[1] - a[1]) + Math.hypot(z[0] - q[0], z[1] - q[1])) / 4))); for (let s = 1; s <= n; s++) { const f = s / n, g = 1 - f; out.push([0, 1, 2].map(d => g * g * a[d] + 2 * f * g * q[d] + f * f * z[d])); } a = z; }
+      return out;
+    };
+    const frame = () => {
+      raf = 0; const now = performance.now(), c = cam.current, on = []; let n = 0;
+      for (const u in T) {
+        const t = T[u]; let k = 0; while (k < t.pts.length - 2 && now - t.pts[k + 1][2] > TRAIL + 120) k++; if (k) t.pts.splice(0, k);
+        if (t.off && now > t.off + (t.m === 'trail' ? TRAIL : 0)) { t.el?.root.remove(); t.el?.name.remove(); delete T[u]; continue; }
+        const h = t.pts.length && head(t, now); if (!h) continue; const e = (t.el ||= build()), show = !t.off || now < t.off, X = (h.x * c.k + c.x).toFixed(1), Y = (h.y * c.k + c.y).toFixed(1), col = t.p?.color || '#CF952F';
+        if (e.col !== col) { e.col = col; e.root.style.setProperty('--c', col); e.name.style.setProperty('--c', col); }
+        // The trail goes into a few paths by thickness, from the thin old end to the thick new one.
+        const l = t.m === 'trail' ? curve(t, h, now, c) : [], D = Array(N).fill(''); let was = -1, v = 0.08; n = Math.max(n, l.length);
+        for (let i = 1; i < l.length; i++) { const a = 1 - (now - l[i][2]) / TRAIL; if (a <= 0) continue; v = Math.min(a, v + Math.hypot(l[i][0] - l[i - 1][0], l[i][1] - l[i - 1][1]) / 130); /* it swells gradually, also after a pause */ const w = Math.min(N - 1, Math.floor(v * N)); if (w !== was) { D[w] += `M${l[i - 1][0].toFixed(1)} ${l[i - 1][1].toFixed(1)}`; was = w; } D[w] += `L${l[i][0].toFixed(1)} ${l[i][1].toFixed(1)}`; }
+        D.forEach((d, i) => { if (e.a.p[i].D !== d) { e.a.p[i].D = d; e.a.p[i].setAttribute('d', d); e.b.p[i].setAttribute('d', d); } });
+        for (const q of e.d) { q.style.display = show ? '' : 'none'; q.setAttribute('cx', X); q.setAttribute('cy', Y); }
+        const nm = show && u !== 'me' ? t.p?.name || '' : ''; if (e.nm !== nm) { e.nm = nm; e.name.textContent = nm; e.name.style.display = nm ? '' : 'none'; } if (nm) e.name.style.transform = `translate(${+X + 14}px,${+Y + 9}px)`;
+        if (show) on.push(u === 'me' ? 'me' : t.p?.name);
+      }
+      el.dataset.on = on.join(','); el.dataset.trail = n; if (Object.keys(T).length) raf = requestAnimationFrame(frame);
+    };
+    tick.current = feed; store.laserSubs.add(feed); feed(); return () => { store.laserSubs.delete(feed); cancelAnimationFrame(raf); };
+  }, [store]);
+  return <div ref={ref} class="lasers" aria-hidden="true" />;
 }
 function Minimap({ L, cam, vp, reg, go, live }) {
   const f = useForce(); useEffect(() => { reg(f); return () => reg(() => {}); }, []);

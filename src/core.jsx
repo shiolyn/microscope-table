@@ -127,8 +127,8 @@ export const KIND = { period: 'Period', event: 'Event', scene: 'Scene' };
 
 /** A box that keeps its size. Longer content scrolls inside, and its edges fade where there is more. */
 export function Soft({ children, class: cls = '', row, tag: Tag = 'div' }) {
-  const r = useRef(), upd = () => { const e = r.current; if (!e) return; const [p, v, f] = row ? [e.scrollLeft, e.clientWidth, e.scrollWidth] : [e.scrollTop, e.clientHeight, e.scrollHeight]; e.classList.toggle('m0', p > 2); e.classList.toggle('m1', p + v < f - 2); };
-  useEffect(() => { upd(); const o = new ResizeObserver(upd); o.observe(r.current); return () => o.disconnect(); }); // after every change, because the text may have grown
+  const r = useRef(), upd = () => { const e = r.current; if (!e) return; const [p, v, f] = row ? [e.scrollLeft, e.clientWidth, e.scrollWidth] : [e.scrollTop, e.clientHeight, e.scrollHeight]; const more = f - v > (row ? 2 : Math.max(5, parseFloat(getComputedStyle(e).lineHeight) * 0.4 || 7)); /* letters like g and j reach a little below their line, and that is not "more to read" */ e.classList.toggle('more', more); e.classList.toggle('m0', more && p > 2); e.classList.toggle('m1', more && p + v < f - 2); };
+  useEffect(() => { upd(); const o = new ResizeObserver(upd); o.observe(r.current); for (const c of r.current.children) o.observe(c); return () => o.disconnect(); }); // after every change, because the text may have grown
   useEffect(() => { if (!row) return; const e = r.current, w = v => { if (v.deltaX || v.shiftKey || v.target.closest('.soft:not(.softx)')?.matches('.m0,.m1') || e.scrollWidth <= e.clientWidth + 2) return; v.preventDefault(); e.scrollLeft += v.deltaY; }; e.addEventListener('wheel', w, { passive: false }); return () => e.removeEventListener('wheel', w); }, []);
   return <Tag class={'soft ' + (row ? 'softx ' : '') + cls} ref={r} onScroll={upd} tabIndex={-1}>{children}</Tag>;
 }

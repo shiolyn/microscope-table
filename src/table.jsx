@@ -115,6 +115,12 @@ function AwayTurn() {
   if (!away || late !== key || no === key) return null; const p = g.players?.[a], f = g.turn.step === 'focus';
   return <div class="panel offer away" role="alert"><UserX /><span><Who p={p} /> {f ? 'has the Lens but is not here right now. Pass the Lens on?' : 'is up, but is not here right now. Move on without them this time?'}</span><button class="btn mini primary" onClick={() => { store.commit(M.skipPatch(g)); toast(f ? 'The Lens moved on.' : `${p?.name || 'They'} can add something next time.`, ['Undo', () => store.undo()]); }}>{f ? 'Pass it on' : 'Move on'}</button><button class="btn mini" onClick={() => setNo(key)}>Wait for them</button></div>;
 }
+/** Two players who finish at the same moment each think the other one is still busy. Then one device moves the Scene on. */
+function SceneStep() {
+  const { store } = useT(), g = store.game, sc = M.activeScene(g), done = store.kind === 'cloud' && store.canPlay && sc && ['cast', 'thoughts'].includes(sc.status) && !M.sceneWaiting(g, sc) && M.vals(sc.chars).some(c => c.role !== 'secondary'), first = done && Object.keys(store.peers).filter(u => store.peers[u].pid).sort()[0] === store.cid, to = sc?.status === 'cast' ? 'thoughts' : 'playing';
+  useEffect(() => { if (!first) return; const t = setTimeout(() => store.commit({ [`scenes/${sc.id}/status`]: to }, { undo: false }), 500); return () => clearTimeout(t); }, [first, sc?.id, to]);
+  return null;
+}
 function DropOffer() {
   const { store } = useT(), g = store.game, dr = g.legacyDrop, me = store.pid, [no, setNo] = useState(''); if (!dr || dr.by === me || no === dr.key || !store.canPlay) return null; const mine = M.vals(g.legacies).find(l => l.by === me);
   return <div class="panel offer"><span><Who p={g.players?.[dr.by]} /> let go of the Legacy "{dr.text}".</span><button class="btn mini primary" onClick={() => store.commit({ ['legacies/' + M.rid()]: { text: dr.text, by: me, at: Date.now() }, ...(mine ? { ['legacies/' + mine.id]: null } : {}), legacyDrop: mine ? { text: mine.text, by: me, at: mine.at, key: mine.id } : null })}>{mine ? `Take it, drop "${mine.text}"` : 'Take it'}</button><button class="btn mini" onClick={() => setNo(dr.key)}>No thanks</button></div>;
@@ -249,7 +255,7 @@ export function Table({ theme, flip }) {
     {stage && <Stage />}
     {g.phase === 'setup' && S.view === 'canvas' && !stage && <Setup />}
     {dock}
-    <div class="bottom">{S.view === 'canvas' && !stage && <Tools />}<div class="bmid"><AwayTurn /><DropOffer /><Now /><TurnBar /></div></div>
+    <div class="bottom">{S.view === 'canvas' && !stage && <Tools />}<div class="bmid"><AwayTurn /><SceneStep /><DropOffer /><Now /><TurnBar /></div></div>
     {S.dlg === 'turns' && <Turns />}{S.chat && <Chat />}{S.oracle && <Oracle />}
     {S.dlg === 'share' && <Share />}{S.dlg === 'export' && <Export />}{S.dlg === 'changes' && <Changes />}{S.dlg === 'rules' && <Rules />}{S.dlg === 'settings' && <SettingsDlg />}{S.dlg === 'join' && !store.pid && <Join />}
     {store.stale ? store.waited && <div class="panel offline" role="status"><WifiOff />Offline. This is the table as this device last saw it, {new Date(store.savedAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}. You can read, not change.</div> : store.kind === 'cloud' && !store.connected && <div class="panel offline" role="status"><WifiOff />Connection lost. Your changes are sent when it returns.</div>}
