@@ -114,11 +114,12 @@ export function Canvas() {
   const tap = useRef(0), mineL = useRef(null), laserTick = useRef(null), shine = p => { const x = Math.round(p.x), y = Math.round(p.y); mineL.current = { m: S.laser, x, y }; laserTick.current?.(); store.laser({ m: S.laser, x, y }); };
   const down = e => {
     if (e.target.closest('[data-ui]')) return; const p = pos(e);
-    pts.current.set(e.pointerId, p); if (['pen', 'arrow'].includes(S.tool) && e.button === 0) vp.current.setPointerCapture?.(e.pointerId);
+    pts.current.set(e.pointerId, p); if (['pen', 'arrow'].includes(ui.s.tool) && e.button === 0) vp.current.setPointerCapture?.(e.pointerId);
     if (pts.current.size === 2) { const [a, b] = [...pts.current.values()]; if (drag.current?.m === 'laser') { mineL.current = null; store.laser(null); } drag.current = { m: 'pinch', d: Math.hypot(a.sx - b.sx, a.sy - b.sy), k: cam.current.k, cx: (a.sx + b.sx) / 2, cy: (a.sy + b.sy) / 2 }; setCur(null); return; }
     const ah = e.target.dataset?.ah; if (ah && selNote && notes[selNote] && mayTouch(notes[selNote])) { vp.current.setPointerCapture?.(e.pointerId); drag.current = { m: 'ah', h: ah, id: selNote, n: notes[selNote] }; return; }
     const rot = e.target.closest('[data-rot]'); if (rot && selNote && mayTouch(notes[selNote])) { e.preventDefault(); vp.current.setPointerCapture?.(e.pointerId); const b = rot.closest('.note-c').getBoundingClientRect(), v = vp.current.getBoundingClientRect(), cx = b.left + b.width / 2 - v.left, cy = b.top + b.height / 2 - v.top; drag.current = { m: 'rot', id: selNote, n: notes[selNote], cx, cy, a: Math.atan2(p.sy - cy, p.sx - cx) }; return; }
-    const tool = e.button === 1 || e.button === 2 ? 'pan' : S.tool, noteEl = e.target.closest('[data-note]');
+    const tool = e.button === 1 || e.button === 2 ? 'pan' : ui.s.tool, noteEl = e.target.closest('[data-note]'); // read live, because a fast click can come before the redraw
+    if (tool !== S.tool && !['pan', 'select'].includes(tool) && e.target.closest('.card')) { const el = vp.current, stop = x => x.stopPropagation(); el.addEventListener('click', stop, true); addEventListener('pointerup', () => setTimeout(() => el.removeEventListener('click', stop, true), 0), { once: true }); }
     if (tool === 'select' && noteEl && !isTyping(e)) { const id = noteEl.dataset.note, n = notes[id]; if (!mayTouch(n)) { drag.current = { m: 'pan', p, x: cam.current.x, y: cam.current.y, moved: false, bg: true, locked: n }; return; } setSelNote(id); drag.current = { m: 'note', id, n, p }; return; }
     if (tool === 'laser') { drag.current = { m: 'laser' }; vp.current.setPointerCapture?.(e.pointerId); shine(p); return; }
     if (tool === 'pen') { drag.current = { m: 'pen', pts: [[p.x, p.y]] }; setCur({ pen: [[p.x, p.y]] }); return; }

@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Clapperboard, X, Maximize2, Hourglass, Send, MessageSquare, Hand, Dices, Check, Lock, Trash2, Swords, Bold, Italic, Pencil, UserPlus, ArrowRightLeft, Info, MessageCircle, Footprints, Cloud, Eye, Plus } from 'lucide-preact';
 import * as M from './model.js';
-import { useT, Field, Text, LiveText, Chips, Avatar, Who, Tone, TonePick, Seg, Dots, toast, ask, AddLine, Sure } from './core.jsx';
+import { useT, Field, Text, LiveText, Chips, Avatar, Who, Tone, TonePick, Seg, Dots, toast, ask, AddLine, Sure, Soft } from './core.jsx';
 import { Picker, Linked, linked, openEntry } from './rich.jsx';
 import { openForm, passes, CardTools } from './forms.jsx';
 
@@ -115,10 +115,10 @@ function CharCard({ c, sc }) {
   const canThink = mine && !c.thought && c.role !== 'secondary' && ['thoughts', 'playing'].includes(sc.status), base = `scenes/${sc.id}/chars/${c.id}`;
   const say = async () => { const w = sc.status === 'thoughts' && wait && wait.id !== me ? [`${wait.name} reveals a thought before you.`] : []; if (!(await passes(g, w))) return; const left = M.vals(sc.chars).filter(x => x.role !== 'secondary' && !x.thought && x.id !== c.id); store.commit({ [base + '/thought']: th.trim(), ...(sc.status === 'thoughts' && !left.length ? { [`scenes/${sc.id}/status`]: 'playing' } : {}) }); };
   const solo = M.isSolo(g);
-  return <article class={'char panel ' + c.role}><header><Face c={c} size={54} /><div><h4><Linked t={c.name} /></h4>{!solo && <span class={'role ' + c.role}>{ROLE[c.role]}{c.back ? ', in the background' : ''}</span>}</div></header>
-    {!solo && <div class="by"><Avatar p={p} size={22} />Played by <Who p={p} /></div>}{c.desc && <p>{c.desc}</p>}
-    {c.thought ? <div class="thought"><b><Cloud />Revealed thought</b><p>{c.thought}</p></div> : canThink && !solo ? <div class="thought edit"><Text area rows={2} value={th} aria-label="Reveal a thought" placeholder={c.role === 'time' ? 'Why should things hurry up?' : 'One thing on their mind. Hint, but do not answer the Question.'} onInput={setTh} onFocus={() => store.setAct({ k: 'thought' })} onBlur={() => store.setAct(null)} /><button class="btn mini" disabled={!th.trim()} onClick={say}>Reveal</button></div> : null}
-    {c.role === 'secondary' && mine && !M.isSolo(g) && sc.status === 'playing' && <label class="handoff"><ArrowRightLeft /><select aria-label={'Hand over ' + c.name} value="" onChange={e => e.currentTarget.value && store.commit({ [base + '/pid']: e.currentTarget.value })}><option value="">Hand over</option>{M.seats(g).filter(s => s.id !== me).map(s => <option value={s.id} key={s.id}>{s.name}</option>)}</select></label>}
+  return <article class={'char panel ' + c.role}><header><Face c={c} size={46} /><div><h4><Linked t={c.name} /></h4>{!solo && <span class={'role ' + c.role}>{ROLE[c.role]}{c.back ? ', in the background' : ''}</span>}{!solo && <span class="by in"><i class="pb">Played by</i><Avatar p={p} size={18} /><Who p={p} /></span>}</div>
+    {c.role === 'secondary' && mine && !solo && sc.status === 'playing' && <label class="icon ghost handoff" title="Hand over to another player"><ArrowRightLeft /><select aria-label={'Hand over ' + c.name} value="" onChange={e => e.currentTarget.value && store.commit({ [base + '/pid']: e.currentTarget.value })}><option value="">Hand over to</option>{M.seats(g).filter(s => s.id !== me).map(s => <option value={s.id} key={s.id}>{s.name}</option>)}</select></label>}</header>
+    {c.desc && <Soft class="cdesc"><p>{c.desc}</p></Soft>}
+    {c.thought ? <div class="thought"><b><Cloud />Revealed thought</b><Soft><p>{c.thought}</p></Soft></div> : canThink && !solo ? <div class="thought edit"><Text area rows={2} value={th} aria-label="Reveal a thought" placeholder={c.role === 'time' ? 'Why should things hurry up?' : 'One thing on their mind. Hint, but do not answer the Question.'} onInput={setTh} onFocus={() => store.setAct({ k: 'thought' })} onBlur={() => store.setAct(null)} /><button class="btn mini" disabled={!th.trim()} onClick={say}>Reveal</button></div> : null}
   </article>;
 }
 
@@ -144,24 +144,26 @@ function NoteLine({ x, sc }) {
   const { store } = useT(), g = store.game, [ed, setEd] = useState(false), base = `scenes/${sc.id}/notes/${x.id}`;
   return <div class="nl" style={{ '--c': g.players?.[x.by]?.color }}>{ed ? <Edit t={x.t} save={t => store.commit({ [base + '/t']: t })} close={() => setEd(false)} /> : <><span>{rich(x.t, g.codex)}</span>{store.canPlay && <span class="ltools"><button class="icon ghost" aria-label="Edit note" title="Edit" onClick={() => setEd(true)}><Pencil /></button><Sure label="Delete note" onYes={() => store.commit({ [base]: null })}><X /></Sure></span>}</>}</div>;
 }
-function Log({ sc }) {
+function Log({ sc, stage }) {
   const { store } = useT(), g = store.game, me = store.pid, solo = M.isSolo(g), [tab, setTab] = useState('log'), [t, setT] = useState(''), [how, setHow] = useState('say'), mine = M.vals(sc.chars).filter(c => c.pid === me), [as, setAs] = useState(''), box = useRef(), nb = useRef(), wb = useRef();
-  const log = M.sorted(sc.log, 'at'), notes = M.sorted(sc.notes, 'at'), live = sc.status === 'playing', ch = mine.find(c => c.id === as) || mine[0], [n, setN] = useState(''), [late, setLate] = useState(false), may = live || (store.runs || M.vals(sc.chars).some(c => c.pid === me)), write = live || late;
+  const log = M.sorted(sc.log, 'at'), notes = M.sorted(sc.notes, 'at'), live = sc.status === 'playing', ch = mine.find(c => c.id === as) || mine[0], [n, setN] = useState(''), [late, setLate] = useState(false), [adding, setAdding] = useState(null), may = live || (store.runs || M.vals(sc.chars).some(c => c.pid === me)), write = live || late;
   useEffect(() => { if (!box.current) return; box.current.scrollTop = 1e6; const st = live && log.length && box.current.closest('.stage-main'); if (st) st.scrollTop = 1e6; }, [log.length, notes.length, tab]); // the newest line stays in sight, also on a low screen
+  const end = useRef(true); // whoever reads the newest line keeps reading it when the box changes size
+  useEffect(() => { const e = box.current; if (!e) return; const o = new ResizeObserver(() => { if (end.current) e.scrollTop = 1e6; }); o.observe(e); return () => o.disconnect(); }, []);
   const send = async () => { if (!t.trim()) return; const w = M.bannedHits(g, t).map(b => `"${b}" is in the No column of the Palette.`); if (!(await passes(g, w))) return; store.commit({ [`scenes/${sc.id}/log/${M.rid()}`]: { at: Date.now(), kind: how, t: t.trim(), by: me, name: ch?.name || (solo ? null : store.me.name) } }); setT(''); store.setAct(null); };
   const wrap = c => { const e = nb.current, a = e.selectionStart, b = e.selectionEnd; setN(n.slice(0, a) + c + n.slice(a, b) + c + n.slice(b)); e.focus(); };
   const addN = () => { if (n.trim()) { store.commit({ [`scenes/${sc.id}/notes/${M.rid()}`]: { at: Date.now(), t: n.trim(), by: me } }); setN(''); } };
-  return <section class="log"><header><h4>Scene log</h4><Seg small label="Log or notes" value={tab} onChange={setTab} options={[['log', 'Dialogue'], ['notes', `Notes${notes.length ? ` (${notes.length})` : ''}`]]} /></header>
-    <div class="logbox" ref={box}>
+  return <>{stage && adding && live && <CastForm sc={sc} role={adding} done={() => setAdding(null)} />}<section class="log"><header><h4>Scene log</h4>{stage && live && store.canPlay && !adding && <button class="link addchar" onClick={() => setAdding(!solo && !M.mainChar(sc, me) ? 'main' : 'secondary')}><UserPlus />{solo ? 'Add a character' : M.mainChar(sc, me) ? 'Bring in a secondary character' : 'Join with a character'}</button>}<span class="grow" /><Seg small label="Log or notes" value={tab} onChange={setTab} options={[['log', 'Dialogue'], ['notes', `Notes${notes.length ? ` (${notes.length})` : ''}`]]} /></header>
+    <div class="logbox" ref={box} onScroll={e => { const b = e.currentTarget; end.current = b.scrollTop + b.clientHeight > b.scrollHeight - 30; }}>
       {tab === 'log' ? (log.length ? log.map(l => <Line l={l} sc={sc} key={l.id} />)
         : <p class="empty">{live ? (solo ? 'Write the Scene line by line, or tell it as a journal.' : 'Playing out loud? Leave this empty, or jot down the key moments.') : sc.text || 'Nothing was written down.'}</p>)
         : notes.length ? notes.map(x => <NoteLine x={x} sc={sc} key={x.id} />) : <p class="empty">Shared notes. Everyone at the table can add, edit and remove them.</p>}
     </div>
-    {store.canPlay && (tab === 'log' ? write ? <div class="compose talk"><div class="hows" role="radiogroup" aria-label="What kind of line">{Object.entries(HOW).map(([k, [l, , I]]) => <button key={k} role="radio" aria-checked={how === k} class={'how ' + k + (how === k ? ' on' : '')} onClick={() => { setHow(k); wb.current?.querySelector('textarea')?.focus(); }}><I />{l}</button>)}</div>
-        {mine.length > 1 && <div class="whos" role="radiogroup" aria-label="Who">{mine.map(c => <button key={c.id} role="radio" aria-checked={c.id === ch?.id} class={c.id === ch?.id ? 'on' : ''} onClick={() => setAs(c.id)}><Face c={c} size={20} />{c.name}</button>)}</div>}
+    {store.canPlay && (tab === 'log' ? write ? <div class="compose talk"><div class="hwrow"><div class="hows" role="radiogroup" aria-label="What kind of line">{Object.entries(HOW).map(([k, [l, , I]]) => <button key={k} role="radio" aria-checked={how === k} class={'how ' + k + (how === k ? ' on' : '')} onClick={() => { setHow(k); wb.current?.querySelector('textarea')?.focus(); }}><I />{l}</button>)}</div>
+        {mine.length > 1 && <Soft row class="whos">{mine.map(c => <button key={c.id} role="radio" aria-checked={c.id === ch?.id} class={c.id === ch?.id ? 'on' : ''} title={c.name} onClick={() => setAs(c.id)}><Face c={c} size={20} /><span>{c.name}</span></button>)}</Soft>}</div>
         <div class="wline" ref={wb}><Text area rows={1} value={t} placeholder={(ch && !solo && mine.length < 2 ? ch.name + ': ' : '') + HOW[how][1]} aria-label="Line" onInput={v => { setT(v); store.setAct(v ? { k: 'line' } : null); }} onBlur={() => store.act?.k === 'line' && store.setAct(null)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }} /><button class="btn primary" disabled={!t.trim()} onClick={send} aria-label="Send"><Send /><span>Send</span></button></div></div> : may && <div class="compose"><button class="btn mini" onClick={() => setLate(true)}><Plus />Add a missing line</button></div>
       : <div class="compose"><button class="icon ghost" aria-label="Bold" onClick={() => wrap('**')}><Bold /></button><button class="icon ghost" aria-label="Italic" onClick={() => wrap('*')}><Italic /></button><input ref={nb} value={n} placeholder="Add a note" aria-label="Add a note" onInput={e => setN(e.currentTarget.value)} onKeyDown={e => e.key === 'Enter' && addN()} /><button class="btn" disabled={!n.trim()} onClick={addN}>Add</button></div>)}
-  </section>;
+  </section></>;
 }
 
 export function sceneStatus(g, sc, me) {
@@ -172,7 +174,7 @@ export function sceneStatus(g, sc, me) {
 }
 function Facts({ sc }) {
   const { store } = useT(), live = M.isLiveScene(sc) && store.canPlay, [add, setAdd] = useState(false), f = M.vals(sc.facts);
-  return <div class="facts"><h5>Established facts</h5>{f.length ? <ol>{f.map(x => <li key={x.id}><Linked t={x.t} /></li>)}</ol> : <p class="hint">None listed.</p>}{live && (add ? <AddLine placeholder="A fact everyone already knows" onAdd={t => { store.commit({ [`scenes/${sc.id}/facts/${M.rid(5)}`]: { t } }); setAdd(false); }} /> : <button class="link" onClick={() => setAdd(true)}>Add a fact</button>)}</div>;
+  return <div class="facts"><h5>Established facts{live && !add && <button class="link" onClick={() => setAdd(true)}>Add a fact</button>}</h5><Soft>{f.length ? <ol>{f.map(x => <li key={x.id}><Linked t={x.t} /></li>)}</ol> : <p class="hint">None listed.</p>}{live && add && <AddLine autofocus placeholder="A fact everyone already knows" onAdd={t => { store.commit({ [`scenes/${sc.id}/facts/${M.rid(5)}`]: { t } }); setAdd(false); }} />}</Soft></div>;
 }
 export const ReqBan = ({ sc }) => { const row = (l, cls, o) => M.has(o) && <span class="rb"><span class="lab">{l}</span><Chips cls={cls} items={M.vals(o).map(x => ({ id: x.id, label: x.t }))} /></span>; return M.has(sc.required) || M.has(sc.banned) ? <div class="reqban">{row('Required', 'req', sc.required)}{row('Banned', 'no', sc.banned)}</div> : null; };
 
@@ -196,15 +198,15 @@ export function Stage() {
   if (!sc) return <div class="stage"><div class="panel stage-main empty-stage"><Clapperboard /><h2 class="serif">Nothing is on stage</h2><p>Start a Scene to zoom all the way in, or double-click any Scene card to read it here.</p><div class="row"><button class="btn" onClick={leave}>Back to the Chronicle</button>{store.canPlay && <button class="btn primary" onClick={() => openForm(t, 'scene')}>New Scene</button>}</div></div></div>;
   const ev = g.events[sc.event], pe = g.periods[ev?.period], chars = M.vals(sc.chars).sort((a, b) => (a.role === 'secondary') - (b.role === 'secondary') || a.at - b.at), live = M.isLiveScene(sc);
   return <div class={'stage' + (live && !solo ? ' tall' : '')}><div class="stage-main">
-    <header class="panel stage-head"><nav class="crumb" aria-label="Where this Scene is"><span>{pe?.title}</span><i>›</i><button class="link" onClick={() => ui.set({ level: 'chronicle', stageId: null, sel: sc.event, focusOn: { id: sc.event, n: Date.now() } })}>{ev?.title}</button><i>›</i><span>{live ? 'Active Scene' : 'Scene'}</span></nav><button class="icon ghost" aria-label="Close the Stage" onClick={leave}><X /></button>
-      <h2 class="serif q">{sc.question}</h2>
-      <div class="setrow"><div><h5>Setting</h5><p class="pre">{sc.setting ? <Linked t={sc.setting} /> : 'Not described.'}</p></div><Facts sc={sc} /></div><ReqBan sc={sc} />
-      {!live && <div class="answer"><Tone t={sc.tone} /><div><h5>Answer</h5><p class="serif">{sc.answer || 'The table let this one go unanswered.'}</p></div></div>}</header>
+    <header class="panel stage-head"><nav class="crumb" aria-label="Where this Scene is"><span>{pe?.title}</span><i>›</i><button class="link" onClick={() => ui.set({ level: 'chronicle', stageId: null, sel: sc.event, focusOn: { id: sc.event, n: Date.now() } })}>{ev?.title}</button><i>›</i><span>{live ? 'Active Scene' : 'Scene'}</span></nav><ReqBan sc={sc} /><button class="icon ghost" aria-label="Close the Stage" onClick={leave}><X /></button>
+      <Soft tag="h2" class="serif q">{sc.question}</Soft>
+      <div class="setrow"><div><h5>Setting</h5><Soft><p class="pre">{sc.setting ? <Linked t={sc.setting} /> : 'Not described.'}</p></Soft></div><Facts sc={sc} /></div>
+      {!live && <div class="answer"><Tone t={sc.tone} /><div><h5>Answer</h5><Soft><p class="serif">{sc.answer || 'The table let this one go unanswered.'}</p></Soft></div></div>}</header>
     {live && !store.canPlay && <p class="note"><Info />This Scene waits until the next session.</p>}<OrderLine sc={sc} />
-    {chars.length > 0 && <div class="chars">{chars.map(c => <CharCard key={c.id} c={c} sc={sc} />)}</div>}
-    <Join sc={sc} />
-    {sc.kind === 'dictated' && sc.text && <div class="panel told"><h5>What happens</h5><p class="pre"><Linked t={sc.text} /></p></div>}
-    {(sc.status === 'playing' || M.has(sc.log) || M.has(sc.notes)) && <Log sc={sc} />}
+    {chars.length > 0 && <Soft row class={'chars' + (chars.length > 4 ? ' many' : '')}>{chars.map(c => <CharCard key={c.id} c={c} sc={sc} />)}</Soft>}
+    {sc.status === 'cast' && <Join sc={sc} />}
+    {sc.kind === 'dictated' && sc.text && <div class="panel told"><h5>What happens</h5><Soft><p class="pre"><Linked t={sc.text} /></p></Soft></div>}
+    {(sc.status === 'playing' || M.has(sc.log) || M.has(sc.notes)) && <Log sc={sc} stage />}
     </div>
     {live && store.canPlay && <aside class="stage-side">{sc.status === 'playing' ? <><div class="panel sidebox"><Push sc={sc} /></div><div class="panel sidebox"><EndScene sc={sc} /></div></> : <div class="panel sidebox"><h4 class="sect"><Info />Before you play</h4><p class="hint">Push and the ending open once everyone has a character and a thought.</p><button class="btn full quiet" onClick={async () => { if (await ask({ title: 'Take this Scene back?', lines: ['It is removed as if it was never started.'], yes: 'Take it back', danger: true })) { store.commit({ ['scenes/' + sc.id]: null, activeScene: null, push: null, ...(g.turn?.made?.[sc.id] ? { ['turn/made/' + sc.id]: null } : {}) }); leave(); } }}>Take the Scene back</button></div>}</aside>}
   </div>;

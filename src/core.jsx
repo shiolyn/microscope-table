@@ -125,6 +125,14 @@ export const isTyping = e => /^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName)
 export const plural = (n, w, many = w + 's') => `${n} ${n === 1 ? w : many}`;
 export const KIND = { period: 'Period', event: 'Event', scene: 'Scene' };
 
+/** A box that keeps its size. Longer content scrolls inside, and its edges fade where there is more. */
+export function Soft({ children, class: cls = '', row, tag: Tag = 'div' }) {
+  const r = useRef(), upd = () => { const e = r.current; if (!e) return; const [p, v, f] = row ? [e.scrollLeft, e.clientWidth, e.scrollWidth] : [e.scrollTop, e.clientHeight, e.scrollHeight]; e.classList.toggle('m0', p > 2); e.classList.toggle('m1', p + v < f - 2); };
+  useEffect(() => { upd(); const o = new ResizeObserver(upd); o.observe(r.current); return () => o.disconnect(); }); // after every change, because the text may have grown
+  useEffect(() => { if (!row) return; const e = r.current, w = v => { if (v.deltaX || v.shiftKey || v.target.closest('.soft:not(.softx)')?.matches('.m0,.m1') || e.scrollWidth <= e.clientWidth + 2) return; v.preventDefault(); e.scrollLeft += v.deltaY; }; e.addEventListener('wheel', w, { passive: false }); return () => e.removeEventListener('wheel', w); }, []);
+  return <Tag class={'soft ' + (row ? 'softx ' : '') + cls} ref={r} onScroll={upd} tabIndex={-1}>{children}</Tag>;
+}
+export const LaserIcon = () => <svg class="lucide" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.9 17.3l6.2-6.2a1.5 1.5 0 0 1 2.1 0l1.7 1.7a1.5 1.5 0 0 1 0 2.1l-6.2 6.2a1.5 1.5 0 0 1-2.1 0l-1.7-1.7a1.5 1.5 0 0 1 0-2.1zM8.3 14.3l1.4 1.4M13.9 10.1l2.2-2.2" /><circle cx="18.3" cy="5.7" r="1.5" fill="currentColor" stroke="none" /><path d="M18.3 1.4v1.3M22.6 5.7h-1.3M21.3 2.7l-.9.9M15.3 2.7l.9.9M21.3 8.7l-.9-.9" /></svg>;
 /** Small "are you sure" that opens right next to the button instead of covering the screen. */
 export function Sure({ label, ask: q = 'Delete?', yes = 'Yes', onYes, children, cls = '' }) {
   const [on, set] = useState(false), r = useRef();
