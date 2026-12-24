@@ -1,7 +1,7 @@
 import { createContext } from 'preact';
 import { useContext, useEffect, useLayoutEffect, useRef, useState, useReducer } from 'preact/hooks';
 import { ls } from './store.js';
-import { Dices, Moon, Sun, X } from 'lucide-preact';
+import { Dices, Moon, Sun, X, UserRound, MapPin, Gem, Flag, ScrollText, ChevronDown } from 'lucide-preact';
 import * as M from './model.js';
 import { lang } from './i18n.js';
 import { Box, crossfade, calm } from './motion.jsx';
@@ -54,11 +54,23 @@ export function Modal({ title, children, onClose, small, wide }) {
 // ---------- small pieces ----------
 /** The moon on top of a Period: nearly full when it is Light, a thin crescent when it is Dark. */
 export const Lune = ({ t }) => <svg class={'lune ' + (t || 'none')} viewBox="0 0 34 34" width="34" height="34" role="img" aria-label={t === 'dark' ? 'Dark' : t === 'light' ? 'Light' : 'No tone yet'}><circle cx="17" cy="17" r="14" />{t && <path d="M17 3A14 14 0 0 0 17 31A15 15 0 0 1 17 3Z" />}{t === 'dark' && <path class="edge" d="M15 4.5A15.6 15.6 0 0 0 15 29.5" />}</svg>;
-/** What the player follows through the history: a page of the codex, or the cards made for one Focus ("f:" and its id). */
+/** What the player follows through the history: a page of the codex, the cards made for one Focus ("f:" and its id), or those of a Legacy ("l:" and its id). */
+export const recalls = k => /^[fl]:/.test(k || '');
 export function tracer(g, k) {
-  if (!k) return null; const f = k.startsWith('f:') && g.focuses?.[k.slice(2)], e = g.codex?.[k];
+  if (!k) return null; const f = k.startsWith('f:') && g.focuses?.[k.slice(2)], l = k.startsWith('l:') && g.legacies?.[k.slice(2)], e = g.codex?.[k];
+  if (l) { const ids = new Set(M.legacyCards(g, { ...l, id: k.slice(2) }).map(c => c.id)); return { legacy: k.slice(2), name: l.text, on: c => ids.has(c.id) }; }
   return f ? { focus: k.slice(2), name: f.text, on: c => c.focus === k.slice(2) } : e ? { name: e.name, on: c => M.entryOnCard({ ...e, id: k }, c) } : null;
 }
+const ICON = { characters: UserRound, locations: MapPin, artifacts: Gem, factions: Flag, lore: ScrollText };
+export const CatIcon = ({ c }) => { const I = ICON[c]; return I ? <I /> : null; };
+/** A part with a title that folds it away. Remembered on this device. */
+export function Fold({ id, icon, title, n, cls = '', closed, children }) {
+  const [shut, set] = useState(!!(ls.get('fold', {})[id] ?? closed)), flip = () => { ls.set('fold', { ...ls.get('fold', {}), [id]: shut ? 0 : 1 }); set(!shut); };
+  return <div class={cls + (shut ? ' shut' : '')}><h5 class="foldh"><button aria-expanded={!shut} onClick={flip}>{icon}{title}{n != null && <small>{n}</small>}<ChevronDown class="chev" /></button></h5><div class="folds" inert={shut}><div>{children}</div></div></div>;
+}
+/** Why a card is Light or Dark, in the words of whoever chose it. */
+export const Why = ({ c }) => (c.why ? <p class="why"><b>{c.tone === 'dark' ? 'Dark, because' : 'Light, because'}</b> {c.why}</p> : null);
+export const WhyField = ({ tone, value, onInput }) => (tone ? <input class="whyin" value={value || ''} maxLength={240} aria-label="Why this tone" placeholder={tone === 'dark' ? 'Why is it Dark? (optional)' : 'Why is it Light? (optional)'} onInput={e => onInput(e.currentTarget.value)} /> : null);
 export const Tone = ({ t, title }) => <i class={'tone ' + (t || 'none')} role="img" aria-label={t === 'dark' ? 'Dark' : t === 'light' ? 'Light' : 'No tone yet'} title={title} />;
 export const Avatar = ({ p, size = 32, on, ring }) => <span class={'avatar' + (ring ? ' ring' : '') + (on === false ? ' off' : '')} style={{ '--c': p?.color || '#888', width: size, height: size, fontSize: size * 0.42 }} aria-hidden="true">{(p?.name || '?').trim().slice(0, 1).toLocaleUpperCase()}</span>;
 export const Who = ({ p }) => <span class="who" style={{ '--c': p?.color || '#888' }}>{p?.name || 'Someone'}</span>;

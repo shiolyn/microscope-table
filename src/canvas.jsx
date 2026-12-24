@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/ho
 import { Plus, Pin, Lock, Trash2, Map as MapIcon, Minus, ChevronUp, ChevronDown, Maximize, Eye, ArrowLeftRight, Spline, RotateCw } from 'lucide-preact';
 import * as M from './model.js';
 import { lang, loc } from './i18n.js';
-import { useT, Tone, Lune, tracer, Dots, Who, Seg, liveMap, ghosts, picks, Picks, isTyping, KIND, toast, useForce, plural } from './core.jsx';
+import { useT, Tone, Lune, tracer, recalls, Dots, Who, Seg, liveMap, ghosts, picks, Picks, isTyping, KIND, toast, useForce, plural } from './core.jsx';
 import { ls } from './store.js';
 import { openForm } from './forms.jsx';
 import { Lasers } from './laser.jsx';
@@ -172,7 +172,7 @@ export function Canvas() {
   const pick = id => ui.set({ sel: id, hist: false, panel: S.panel?.edit ? null : S.panel });
   const num = {}; M.periodsOf(g).forEach((p, i) => (num[p.id] = i + 1));
   const canAdd = store.canPlay && (g.phase === 'play' || g.setupStep === 3);
-  const trueCols = L.cols, tr = S.trace?.startsWith('f:') ? tracer(g, S.trace) : null, mark = c => (!tr ? '' : tr.on(c) ? ' lit' : ' dim');
+  const trueCols = L.cols, tr = recalls(S.trace) ? tracer(g, S.trace) : null, mark = c => (!tr ? '' : tr.on(c) ? ' lit' : ' dim');
   // A Focus from the past: its cards stay bright, the rest steps back, and the table moves until they are in sight.
   useEffect(() => {
     if (!tr || t.recalled === S.trace) { t.recalled = S.trace; return; } t.recalled = S.trace; const b = Object.values(LR.current.at).filter(r => !r.c.ghost && tr.on(r.c)); if (!b.length) return;

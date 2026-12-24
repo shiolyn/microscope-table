@@ -25,7 +25,7 @@ export function SearchDlg() {
     else if (h.kind === 'line') ui.set({ ...base, view: 'canvas', level: 'stage', stageId: h.scene, sel: null, lineOn: { id: h.id, note: h.note, n } });
     else if (h.kind === 'note') ui.set({ ...canvas, sel: null, focusOn: { id: h.id, n, note: true } });
     else if (h.kind === 'chat') ui.set({ ...base, chat: true, lastSeenChat: n });
-    else ui.set({ ...base, left: true });
+    else ui.set({ ...base, left: true, ...(h.kind === 'palette' ? {} : { view: 'canvas', level: 'chronicle', stageId: null, trace: (h.kind === 'focus' ? 'f:' : 'l:') + h.id }) });
   };
   const key = e => { if (e.key === 'ArrowDown') { e.preventDefault(); setAt(Math.min(flat.length - 1, i + 1)); } if (e.key === 'ArrowUp') { e.preventDefault(); setAt(Math.max(0, i - 1)); } if (e.key === 'Enter' && flat[i]) { e.preventDefault(); go(flat[i]); } };
   const icon = h => (h.kind === 'entry' ? <Pic e={{ ...g.codex[h.id] }} size={30} /> : KIND[h.kind] ? <Tone t={h.tone} /> : h.kind === 'note' ? h.own ? <Lock /> : <StickyNote /> : h.kind === 'chat' ? <MessageCircle /> : h.kind === 'focus' ? <Star /> : h.kind === 'legacy' ? <Crown /> : h.kind === 'palette' ? <Palette /> : <i class="ql" />);

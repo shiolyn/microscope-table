@@ -62,7 +62,7 @@ export function mentions(hay, needle) {
   while ((i = h.indexOf(n, i + 1)) >= 0) if (i === 0 || !/[\p{L}\p{N}]/u.test(h[i - 1])) return true;
   return false;
 }
-export const cardText = c => [c.title, c.desc, c.question, c.answer, c.setting, c.text, c.link, ...vals(c.facts).map(f => f.t), ...vals(c.chars).map(x => x.name)].filter(Boolean).join(' \n ');
+export const cardText = c => [c.title, c.desc, c.question, c.answer, c.setting, c.text, c.link, c.why, ...vals(c.facts).map(f => f.t), ...vals(c.chars).map(x => x.name)].filter(Boolean).join(' \n ');
 export const bannedHits = (g, text) => vals(g.palette).filter(p => p.side === 'no' && mentions(text, p.text)).map(p => p.text);
 // Codex names are matched as whole words, whatever the case. Lengths stay equal so positions can be reused.
 const lf0 = s => String(s || '').normalize('NFC').replace(/[İIı]/g, 'i').toLowerCase(), lfs = new Map();
@@ -96,6 +96,12 @@ export function entryOnCard(e, c) {
 const langs = new WeakMap();
 export function contentLang(g) { let l = langs.get(g); if (!l) { l = /[ğĞşŞıİ]/.test([g.bigPicture, ...vals(g.periods).map(p => p.title), ...vals(g.events).map(e => e.title), ...vals(g.players).map(p => p.name)].join(' ')) ? 'tr' : 'en'; langs.set(g, l); } return l; }
 export const allCards = g => periodsOf(g).flatMap(p => [{ ...p, type: 'period' }, ...eventsOf(g, p.id).flatMap(e => [{ ...e, type: 'event' }, ...scenesOf(g, e.id).map(s => ({ ...s, type: 'scene' }))])]);
+/** Legacies in the spotlight. One that was let go stays in the game, so its cards still know it. */
+export const legs = g => sorted(g.legacies, 'at').filter(l => !l.gone);
+/** Does this card belong to that Legacy? Either somebody said so, or the card names it. */
+export const legacyOnCard = (g, l, c) => { if (c.legacy === l.id) return true; const page = vals(g.codex).find(e => fold(e.name) === fold(l.text)); return page ? entryOnCard(page, c) : namesIn(cardText(c), { name: l.text }); };
+const legSeen = new WeakMap();
+export const legacyCards = (g, l) => { let m = legSeen.get(g); if (!m) legSeen.set(g, (m = {})); return (m[l.id] ||= allCards(g).filter(c => legacyOnCard(g, l, c))); };
 export const entriesOn = (g, c) => vals(g.codex).filter(e => entryOnCard(e, c));
 const seen = new WeakMap(); // game -> its cards and, for every page asked for so far, the cards that mention it
 export const appearances = (g, e) => { let m = seen.get(g); if (!m) seen.set(g, (m = { cards: allCards(g), of: new WeakMap(), by: {} })); const k = g.codex?.[e.id], hit = k && m.of.get(k); if (hit) return hit; const l = m.cards.filter(c => entryOnCard(e, c)); if (k && k.name === e.name && k.aka === e.aka) m.of.set(k, l); return l; };
@@ -272,6 +278,7 @@ export const CAT_ONE = { characters: 'Character', artifacts: 'Artifact', locatio
 
 // ---------- export ----------
 const html2md = h => String(h || '').replace(/<br\s*\/?>/g, '\n').replace(/<\/?(b|strong)>/g, '**').replace(/<\/?(i|em)>/g, '*').replace(/<h2>/g, '\n\n##### ').replace(/<h3>/g, '\n\n###### ').replace(/<li>/g, '\n- ').replace(/<blockquote>/g, '\n\n> ').replace(/<hr>/g, '\n\n---\n\n').replace(/<a href="(https?:[^"]*)">(.*?)<\/a>/g, '[$2]($1)').replace(/<\/(p|h2|h3|ul|ol|blockquote)>/g, '\n\n').replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\n{3,}/g, '\n\n').trim();
+const toneSay = c => `${c.tone === 'dark' ? 'Dark' : 'Light'}: ${c.why.replace(/\n+/g, ' ')}`;
 export function toMarkdown(g) {
   const t = x => (x === 'dark' ? '●' : '○'), o = [];
   o.push(`# ${g.bigPicture || 'Untitled history'}`, '', `Players: ${seats(g).map(p => p.name).join(', ')}`, '', '○ Light, ● Dark', '');
@@ -279,20 +286,20 @@ export function toMarkdown(g) {
   if (pal.length) o.push('## Palette', '', `**Yes:** ${pal.filter(p => p.side === 'yes').map(p => p.text).join(', ') || '-'}`, '', `**No:** ${pal.filter(p => p.side === 'no').map(p => p.text).join(', ') || '-'}`, '');
   o.push('## History', '');
   for (const p of periodsOf(g)) {
-    o.push(`### ${t(p.tone)} ${p.title || 'Untitled'}${p.bookend ? ` (${loc(p.bookend)})` : ''}`, ''); if (p.desc) o.push(p.desc, '');
+    o.push(`### ${t(p.tone)} ${p.title || 'Untitled'}${p.bookend ? ` (${loc(p.bookend)})` : ''}`, ''); if (p.desc) o.push(p.desc, ''); if (p.why) o.push(`*${toneSay(p)}*`, '');
     for (const e of eventsOf(g, p.id)) {
-      o.push(`- ${t(e.tone)} **${e.title}**${e.desc ? `: ${e.desc.replace(/\n+/g, ' ')}` : ''}`);
+      o.push(`- ${t(e.tone)} **${e.title}**${e.desc ? `: ${e.desc.replace(/\n+/g, ' ')}` : ''}${e.why ? ` (${toneSay(e)})` : ''}`);
       for (const s of scenesOf(g, e.id)) {
         o.push(`  - ${t(s.tone)} *${s.question}*${s.setting ? ` (${s.setting.replace(/\n+/g, ' ')})` : ''}`);
         if (s.text) o.push(`    - ${s.text.replace(/\n+/g, ' ')}`);
         for (const l of sorted(s.log, 'at')) o.push(`    - ${l.name ? `${l.name}: ` : ''}${l.t.replace(/\n+/g, ' ')}`);
-        o.push(`    - **Answer:** ${s.answer || (s.status === 'moot' ? 'Left unanswered' : 'Still open')}`);
+        o.push(`    - **Answer:** ${s.answer || (s.status === 'moot' ? 'Left unanswered' : 'Still open')}${s.why ? ` (${toneSay(s)})` : ''}`);
       }
     }
     o.push('');
   }
   const f = sorted(g.focuses, 'at'); if (f.length) o.push('## Focuses', '', ...f.map((x, i) => `${i + 1}. ${x.text} (${g.players?.[x.by]?.name || '?'})`), '');
-  const l = vals(g.legacies); if (l.length) o.push('## Legacies', '', ...l.map(x => `- ${x.text} (${g.players?.[x.by]?.name || '?'})`), '');
+  const l = legs(g); if (l.length) o.push('## Legacies', '', ...l.map(x => `- ${x.text} (${g.players?.[x.by]?.name || '?'})`), '');
   const c = vals(g.codex);
   if (c.length) { o.push('## Worldbuilding', ''); for (const k in CATS) { const m = c.filter(e => e.cat === k); if (!m.length) continue; o.push(`### ${CATS[k]}`, ''); for (const e of m) { o.push(`- **${e.name}**${e.role ? ` (${e.role})` : ''}${e.desc ? `: ${e.desc.replace(/\n+/g, ' ')}` : ''}`); sorted(e.traits, 'n').forEach(x => o.push(`  - ${loc(x.k)}: ${x.v}`)); if (e.body) o.push('', html2md(e.body), ''); } o.push(''); } }
   return o.join('\n');

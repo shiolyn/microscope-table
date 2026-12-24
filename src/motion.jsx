@@ -1,10 +1,17 @@
 // Soft movement for everything that opens, closes or changes places. Only position, size and opacity move, for a quarter
 // of a second or so, which stays smooth without a good graphics card. People who switched animations off in their system get none.
 import { useLayoutEffect, useRef } from 'preact/hooks';
+import { ls } from './store.js';
 
 export const EASE = 'cubic-bezier(.32,.72,0,1)', OUT = 'cubic-bezier(.4,0,.7,.2)';
 const quiet = matchMedia('(prefers-reduced-motion: reduce)');
-export const calm = () => quiet.matches || document.hidden;
+/** 'system' follows Windows or the phone, 'on' and 'off' decide for this site alone. Kept on this device. */
+export const motionPref = () => ls.get('motion', 'system');
+const still0 = () => { const p = motionPref(); return p === 'off' || (p !== 'on' && quiet.matches); }, mark = () => document.documentElement.toggleAttribute('data-calm', still0());
+export const setMotion = v => { ls.set('motion', v); mark(); };
+export const systemCalm = () => quiet.matches;
+mark(); quiet.addEventListener?.('change', mark);
+export const calm = () => still0() || document.hidden;
 const small = () => innerWidth <= 900;
 /** How each kind of thing looks before it is there: [that state, time to arrive, time to go]. */
 const KIND = {
@@ -69,12 +76,12 @@ export function useMorph(ref, key) {
     if (k.current !== key && old && !calm() && !small()) {
       el.getAnimations().forEach(a => a.cancel()); const p = el.offsetParent.getBoundingClientRect(), f = r => ({ left: r.left - p.left + 'px', top: r.top - p.top + 'px', width: r.width + 'px', height: r.height + 'px', maxHeight: 'none', overflow: 'hidden' });
       el.animate([f(old.box), f(b)], { duration: 380, easing: EASE }); const w = [...el.children].map(c => c.offsetWidth); [...el.children].forEach((c, i) => { c.style.width = w[i] + 'px'; const a = c.animate([{ opacity: 0 }, { opacity: 0, offset: 0.25 }, { opacity: 1 }], { duration: 380, easing: 'ease-out' }); a.onfinish = a.oncancel = () => (c.style.width = ''); });
-      const g = old.copy; Object.assign(g.style, { position: 'absolute', left: 0, top: 0, width: old.box.width + 'px', height: old.box.height + 'px', maxHeight: 'none', border: 0, background: 'none', boxShadow: 'none', zIndex: 1 }); el.append(g); g.scrollTop = old.top; const a = g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 140, easing: 'ease-out', fill: 'forwards' }); a.onfinish = a.oncancel = () => g.remove();
+      const g = old.copy; Object.assign(g.style, { position: 'absolute', left: 0, top: 0, width: old.box.width + 'px', height: old.box.height + 'px', maxHeight: 'none', border: 0, background: 'none', boxShadow: 'none', zIndex: 1 }); el.append(g); g.scrollTop = old.top; const inner = g.querySelector('[data-scroll]'); if (inner) inner.scrollTop = old.inner; const a = g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 140, easing: 'ease-out', fill: 'forwards' }); a.onfinish = a.oncancel = () => g.remove();
     }
     k.current = key; was.current = { box: b };
   });
   /** To be called right before the change, while the old one is still there. */
-  return () => { const el = ref.current; if (el) was.current = { box: el.getBoundingClientRect(), copy: still(el), top: el.scrollTop }; };
+  return () => { const el = ref.current; if (el) was.current = { box: el.getBoundingClientRect(), copy: still(el), top: el.scrollTop, inner: el.querySelector('[data-scroll]')?.scrollTop || 0 }; };
 }
 /** The whole page changes its colours at once, as one soft fade. */
 export const crossfade = f => (document.startViewTransition && !calm() ? document.startViewTransition(f) : f());

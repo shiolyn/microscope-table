@@ -8,7 +8,7 @@ import { plain, openEntry } from './rich.jsx';
 import { Thumb } from './media.jsx';
 
 const WORD = { period: 'the Period', event: 'the Event', scene: 'the Scene', entry: 'the page' };
-const FIELD = { title: loc('text'), desc: 'description', tone: loc('tone'), link: 'link to the Focus', links: 'linked pages', ord: loc('place'), question: 'Question', setting: loc('setting'), text: loc('story'), answer: 'Answer', name: loc('name'), cat: 'category', group: loc('group'), role: loc('role'), aka: 'other names', traits: 'key traits', cover: loc('picture'), media: 'images and videos', body: 'article', with: 'connected pages', event: 'Event it belongs to', period: 'Period it belongs to', t: loc('text') };
+const FIELD = { title: loc('text'), desc: 'description', tone: loc('tone'), link: 'link to the Focus', links: 'linked pages', why: 'reason for the tone', legacy: 'Legacy', ord: loc('place'), question: 'Question', setting: loc('setting'), text: loc('story'), answer: 'Answer', name: loc('name'), cat: 'category', group: loc('group'), role: loc('role'), aka: 'other names', traits: 'key traits', cover: loc('picture'), media: 'images and videos', body: 'article', with: 'connected pages', event: 'Event it belongs to', period: 'Period it belongs to', t: loc('text') };
 const SET = { skip: 'skipping turns', guide: 'rule reminders', oracle: 'the Oracle', extendTwo: 'longer rounds for two', idleMin: 'quiet minutes before a session ends', soloTurns: 'turns in each Focus', legacyCap: 'Legacies to keep', mood: 'the odds of Light' };
 const NOTE = { sticky: 'a note', text: 'a text', arrow: 'an arrow', pen: 'a drawing' };
 const list = a => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a.at(-1)}`);
@@ -23,7 +23,7 @@ function Item({ i }) {
   switch (i.t) {
     case 'palette': return i.a === 'add' ? <>put {q(i.n)} in the {i.x === 'no' ? 'No' : 'Yes'} column of the Palette</> : <>took {q(i.n)} off the Palette</>;
     case 'focus': return i.a === 'add' ? <>chose the Focus {q(i.n)}</> : <>changed the Focus {q(i.n)}</>;
-    case 'legacy': return i.a === 'add' ? <>chose the Legacy {q(i.n)}</> : i.a === 'del' ? <>let go of the Legacy {q(i.n)}</> : <>changed the Legacy {q(i.n)}</>;
+    case 'legacy': return i.a === 'add' ? <>chose the Legacy {q(i.n)}</> : i.f?.includes('gone') && i.f.includes('by') ? <>picked up the Legacy {q(i.n)}</> : i.a === 'del' || i.f?.includes('gone') ? <>let go of the Legacy {q(i.n)}</> : <>changed the Legacy {q(i.n)}</>;
     case 'note': return i.a === 'add' ? <>added {NOTE[i.n] || 'a note'} on the canvas</> : i.a === 'del' ? <>deleted {NOTE[i.n] || 'a note'} on the canvas</> : <>changed {NOTE[i.n] || 'a note'} on the canvas</>;
     case 'picture': return <>changed the big picture</>;
     case 'table': return <>finished the setup and started play</>;

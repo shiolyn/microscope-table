@@ -11,9 +11,9 @@ export function docs(g, mine = {}) {
   const o = [], add = (kind, id, parts, more) => { const p = parts.filter(x => x[1]); p.length && o.push({ kind, id, name: String(parts[0][1] || ''), parts: p.map(([k, v]) => [k, String(v)]), ...more }); };
   for (const c of M.allCards(g)) {
     const up = c.type === 'event' ? g.periods?.[c.period]?.title : c.type === 'scene' ? g.events?.[c.event]?.title : '';
-    if (c.type !== 'scene') add(c.type, c.id, [['title', c.title], ['desc', c.desc], ['link', c.link]], { tone: c.tone, up });
+    if (c.type !== 'scene') add(c.type, c.id, [['title', c.title], ['desc', c.desc], ['why', c.why], ['link', c.link]], { tone: c.tone, up });
     else {
-      add('scene', c.id, [['question', c.question], ['answer', c.answer], ['setting', c.setting], ['text', c.text], ...M.vals(c.facts).map(f => ['fact', f.t]), ...M.vals(c.chars).flatMap(x => [['char', x.name], ['char', x.desc], ['thought', x.thought]]), ['link', c.link]], { tone: c.tone, up });
+      add('scene', c.id, [['question', c.question], ['answer', c.answer], ['setting', c.setting], ['text', c.text], ...M.vals(c.facts).map(f => ['fact', f.t]), ...M.vals(c.chars).flatMap(x => [['char', x.name], ['char', x.desc], ['thought', x.thought]]), ['why', c.why], ['link', c.link]], { tone: c.tone, up });
       for (const l of M.sorted(c.log, 'at')) add('line', l.id, [['line', l.t]], { scene: c.id, who: l.name || g.players?.[l.by]?.name, up: c.question });
       for (const n of M.sorted(c.notes, 'at')) add('line', n.id, [['note', n.t]], { scene: c.id, note: true, who: g.players?.[n.by]?.name, up: c.question });
     }
@@ -21,7 +21,7 @@ export function docs(g, mine = {}) {
   for (const e of M.vals(g.codex).sort((a, b) => a.name.localeCompare(b.name))) add('entry', e.id, [['name', e.name], ['aka', e.aka], ['role', e.role], ['group', e.group && loc(e.group)], ['desc', e.desc], ...M.sorted(e.traits, 'n').map(x => ['trait', `${loc(x.k)}: ${x.v}`]), ['body', strip(e.body)], ...M.vals(e.media).map(m => ['media', m.name])], { cat: e.cat });
   for (const [set, own] of [[g.notes, false], [mine, true]]) for (const n of M.sorted(set, 'at')) if (n.t) add('note', n.id, [['note', n.t]], { own, who: g.players?.[n.by]?.name });
   for (const f of M.sorted(g.focuses, 'at')) add('focus', f.id, [['focus', f.text]], { who: g.players?.[f.by]?.name });
-  for (const l of M.sorted(g.legacies, 'at')) add('legacy', l.id, [['legacy', l.text]], { who: g.players?.[l.by]?.name });
+  for (const l of M.legs(g)) add('legacy', l.id, [['legacy', l.text]], { who: g.players?.[l.by]?.name });
   for (const p of M.vals(g.palette)) add('palette', p.id, [['palette', p.text]], { side: p.side });
   for (const c of M.sorted(g.chat, 'at').reverse()) add('chat', c.id, [['chat', c.t]], { who: g.players?.[c.by]?.name });
   return o;

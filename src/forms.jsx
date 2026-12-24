@@ -3,7 +3,7 @@ import { ArrowLeft, ArrowRight, BookOpen, Dices, Link2, Pencil, Plus, Trash2, Cl
 import { Box } from './motion.jsx';
 import * as M from './model.js';
 import { loc } from './i18n.js';
-import { useT, Field, Text, TonePick, Chips, AddLine, Tone, Seg, Who, ask, toast, KIND, plural } from './core.jsx';
+import { useT, Field, Text, TonePick, Chips, AddLine, Tone, Seg, Who, ask, toast, KIND, plural, CatIcon, WhyField, Why } from './core.jsx';
 import { Picker, Linked, openEntry } from './rich.jsx';
 
 const drafts = {}; // unsent text stays on this device
@@ -40,15 +40,25 @@ export function openForm(t, kind, at = {}) {
   ui.set({ panel: { form: kind, ...o }, sel: null, view: ui.s.view === 'codex' ? 'canvas' : ui.s.view, level: ui.s.level === 'stage' ? 'chronicle' : ui.s.level === 'eras' && kind !== 'period' ? 'chronicle' : ui.s.level });
 }
 
-function CodexLinks({ value, onChange }) {
-  const { store } = useT(), g = store.game, all = M.vals(g.codex), [cat, setCat] = useState('characters');
-  const make = name => { const id = M.rid(); store.commit({ ['codex/' + id]: { cat, name, by: store.pid, at: Date.now() } }); onChange({ ...(value || {}), [id]: true }); };
-  return <div class="field"><span class="lab">Worldbuilding links</span>
-    <Chips items={all.filter(e => value?.[e.id]).map(e => ({ id: e.id, label: e.name }))} onRemove={id => { const v = { ...value }; delete v[id]; onChange(v); }} />
-    <Picker exclude={value || {}} onPick={e => onChange({ ...(value || {}), [e.id]: true })} onNew={make} placeholder="Choose an entry or type a new name" />
-    <label class="newcat"><small>New names are added as</small><select aria-label="Category for new entries" value={cat} onChange={e => setCat(e.currentTarget.value)}>{Object.entries(M.CAT_ONE).map(([k, l]) => <option value={k} key={k}>{l}</option>)}</select></label>
-    <small>Names you write on the card are linked on their own.</small>
+const PH = { characters: 'Choose a character or type a new one', locations: 'Choose a place or type a new one', artifacts: 'Choose a thing or type a new one', factions: 'Choose a group or type a new one', lore: 'Choose a record or type a new one' };
+/** Pages that belong to a card, one kind at a time. A new name becomes a page only when the card is added: `fresh` holds it until then. */
+function PageLinks({ f, set }) {
+  const { store } = useT(), g = store.game, links = f.links || {}, fresh = f.fresh || {}, [cat, setCat] = useState(null), M0 = Object.keys(M.CATS);
+  const chosen = [...M.vals(g.codex).filter(e => links[e.id]), ...M.vals(fresh)].sort((a, b) => M0.indexOf(a.cat) - M0.indexOf(b.cat));
+  const put = (id, on, page) => { const l = { ...links }, n = { ...fresh }; if (on) { l[id] = true; if (page) n[id] = page; } else { delete l[id]; delete n[id]; } set({ links: l, fresh: n }); };
+  return <div class="field pagesf"><span class="lab">Who and what is in it?</span>
+    <div class="catrow">{M0.map(k => { const n = chosen.filter(e => e.cat === k).length; return <button type="button" key={k} class={'catb' + (cat === k ? ' on' : '')} aria-expanded={cat === k} onClick={() => setCat(cat === k ? null : k)}><CatIcon c={k} />{M.CATS[k]}{n > 0 && <i>{n}</i>}</button>; })}</div>
+    {cat && <Picker key={cat} autofocus cats={[cat]} exclude={links} onPick={e => put(e.id, true)} onNew={name => { if (!M.vals(fresh).some(x => x.cat === cat && M.fold(x.name) === M.fold(name))) put(M.rid(), true, { cat, name }); }} placeholder={PH[cat]} />}
+    <Chips items={chosen.map(e => ({ id: e.id, label: e.name, icon: <CatIcon c={e.cat} />, cls: fresh[e.id] ? 'fresh' : '' }))} onRemove={id => put(id, false)} />
+    <small>{M.has(fresh) ? 'New names get their page when you add the card.' : 'Optional. Names you write on the card are linked on their own.'}</small>
   </div>;
+}
+/** The new pages of a card, ready to be saved together with it. */
+const freshPages = (f, me) => Object.fromEntries(M.vals(f.fresh).filter(x => f.links?.[x.id]).map(({ id, cat, name }) => ['codex/' + id, { cat, name, by: me, at: Date.now() }]));
+/** Which Legacy a card belongs to. Never a must. */
+function LegacyPick({ f, set, lead }) {
+  const { store } = useT(), g = store.game, l = M.sorted(g.legacies, 'at').filter(x => !x.gone || x.id === f.legacy); if (!l.length) return null;
+  return <div class={'field' + (lead ? ' leadf' : '')}><span class="lab">{lead ? 'Which Legacy do you explore?' : 'Does it belong to a Legacy?'}</span><div class="sugg legsugg">{l.map(x => <button type="button" key={x.id} class={f.legacy === x.id ? 'on' : ''} aria-pressed={f.legacy === x.id} onClick={() => set({ legacy: f.legacy === x.id ? null : x.id })}><i class="dia" />{x.text}</button>)}</div><small>Optional. The Compass then shows this card with its Legacy.</small></div>;
 }
 function Placement({ kind, f, set }) {
   const { store } = useT(), g = store.game, ps = M.periodsOf(g);
@@ -76,22 +86,22 @@ export function CardForm({ kind, at }) {
     const w = M.warnings(store.game, me, kind, { parent: pos.period, text: M.cardText(f) });
     if (!(await passes(g, w))) return;
     const id = M.rid(), list = kind === 'period' ? M.periodsOf(store.game) : M.eventsOf(store.game, pos.period);
-    const card = { title: f.title.trim(), desc: f.desc.trim(), tone: f.tone, link: f.link.trim() || null, links: f.links, by: me, at: Date.now(), ord: M.ordAfter(list, pos.after), focus: curFocus(g), ...(kind === 'event' ? { period: pos.period } : {}) };
-    const patch = { [`${M.coll[kind]}/${id}`]: card, ...madePatch(store.game, me, id) }; if (!store.allowed(patch)) return; store.commit(patch);
+    const card = { title: f.title.trim(), desc: f.desc.trim(), tone: f.tone, why: f.why?.trim() || null, link: f.link.trim() || null, links: f.links, legacy: f.legacy || null, by: me, at: Date.now(), ord: M.ordAfter(list, pos.after), focus: curFocus(g), ...(kind === 'event' ? { period: pos.period } : {}) };
+    const patch = { ...freshPages(f, me), [`${M.coll[kind]}/${id}`]: card, ...madePatch(store.game, me, id) }; if (!store.allowed(patch)) return; store.commit(patch);
     drop(); ui.set({ panel: null, sel: g.phase === 'setup' ? null : id, focusOn: { id, n: Date.now() } });
   };
-  const ok = f.title.trim() && f.tone;
+  const ok = f.title.trim() && f.tone, exploring = g.phase === 'play' && g.turn.step === 'explore';
   const focus = g.focuses?.[curFocus(g)]?.text;
   return <Box tag="section" kind="dock" class="panel dock form" aria-label={`New ${KIND[kind]}`}>
     <FormHead title={`New ${KIND[kind]}`} onClose={close} />
     <div class="pbody">
-      <Secret />
+      <Secret />{exploring && <LegacyPick f={f} set={set} lead />}
       <Placement kind={kind} f={pos} set={place} />
       <Field label="On the card" hint={kind === 'event' ? 'Say how it ends, not only how it starts.' : 'A few words that sum up the whole era.'}><Text value={f.title} maxLength={140} autofocus onInput={v => set({ title: v })} placeholder={kind === 'event' ? 'The rebels take the harbour and burn it' : 'The long peace of the river kings'} /></Field>
       <Field label="What the table should picture" hint={kind === 'event' ? 'What would we see from above?' : 'What is life like, and how is it different from the eras around it?'}><Text area value={f.desc} onInput={v => set({ desc: v })} /></Field>
-      <div class="field"><span class="lab">Tone</span><TonePick value={f.tone} onChange={v => set({ tone: v })} oracle={g.settings?.oracle} mood={g.settings?.mood} /></div>
+      <div class="field"><span class="lab">Tone</span><TonePick value={f.tone} onChange={v => set({ tone: v })} oracle={g.settings?.oracle} mood={g.settings?.mood} /><WhyField tone={f.tone} value={f.why} onInput={v => set({ why: v })} /></div>
       {focus && <Field label={`Link to the Focus, "${focus}"`} hint="Optional. Fill it in if the connection is not obvious."><Text value={f.link} onInput={v => set({ link: v })} /></Field>}
-      <CodexLinks value={f.links} onChange={v => set({ links: v })} />
+      <PageLinks f={f} set={set} />{!exploring && <LegacyPick f={f} set={set} />}
     </div>
     <footer class="pfoot"><button class="btn" onClick={close}>Close, keep draft</button><button class="btn primary" disabled={!ok} title={ok ? '' : 'Add a title and a tone first'} onClick={add}>Add {KIND[kind]}</button></footer>
   </Box>;
@@ -111,9 +121,9 @@ export function SceneForm({ at }) {
     const cur = store.game, w = M.warnings(cur, me, 'scene', { parent: pos.event, played: play && !solo, text: M.cardText({ question: f.question, setting: f.setting, answer: f.answer, text: f.text }) });
     if (play && M.activeScene(cur)) w.unshift('Another Scene is still being played. Starting this one puts it aside.');
     if (!(await passes(g, w))) return;
-    const id = M.rid(), base = { event: pos.event, ord: M.ordAfter(M.scenesOf(cur, pos.event), pos.after), question: f.question.trim(), setting: (f.setting || '').trim(), facts: f.facts, links: f.links, by: me, maker: me, at: Date.now(), focus: curFocus(g) };
-    const sc = play ? { ...base, kind: 'played', status: solo ? 'playing' : 'cast', required: f.required, banned: f.banned } : { ...base, kind: 'dictated', status: 'done', text: (f.text || '').trim(), answer: f.answer.trim(), tone: f.tone };
-    if (!store.allowed({ scenes: 1 })) return; store.commit({ ['scenes/' + id]: sc, ...(play ? { activeScene: id, push: null } : {}), ...madePatch(cur, me, id) });
+    const id = M.rid(), base = { event: pos.event, ord: M.ordAfter(M.scenesOf(cur, pos.event), pos.after), question: f.question.trim(), setting: (f.setting || '').trim(), facts: f.facts, links: f.links, legacy: f.legacy || null, by: me, maker: me, at: Date.now(), focus: curFocus(g) };
+    const sc = play ? { ...base, kind: 'played', status: solo ? 'playing' : 'cast', required: f.required, banned: f.banned } : { ...base, kind: 'dictated', status: 'done', text: (f.text || '').trim(), answer: f.answer.trim(), tone: f.tone, why: f.why?.trim() || null };
+    if (!store.allowed({ scenes: 1 })) return; store.commit({ ...freshPages(f, me), ['scenes/' + id]: sc, ...(play ? { activeScene: id, push: null } : {}), ...madePatch(cur, me, id) });
     drop(); ui.set({ panel: null, sel: play ? null : id, level: play ? 'stage' : 'chronicle', view: play ? 'canvas' : ui.s.view, focusOn: { id, n: Date.now() } });
   };
   const ok = f.question?.trim() && (play || (f.answer?.trim() && f.tone));
@@ -125,10 +135,10 @@ export function SceneForm({ at }) {
     <div class="pbody">
       <Seg label="How to make this Scene" value={how} onChange={v => set({ how: v })} options={solo ? [['dictate', 'Dictate'], ['play', 'Journal']] : [['play', 'Play it together'], ['dictate', 'Dictate']]} />
       <p class="hint">{solo ? (play ? 'Opens the Stage. Write the Scene line by line as any character until the Question is answered.' : 'Tell what happens and answer your own Question right here.') : play ? 'Everyone takes a character and you find the answer together.' : 'You alone tell what happens and answer the Question.'}</p>
-      <Secret />
+      <Secret />{explore && <LegacyPick f={f} set={set} lead />}
       <Field label="Question" hint="Loaded and specific works best. Anything the Question states will happen."><Text area rows={2} value={f.question} autofocus onInput={v => set({ question: v })} placeholder="Why does the captain open the gate, even though he knows who is outside?" /></Field>
       <Placement kind="scene" f={pos} set={p => setPos(o => ({ ...o, ...p }))} />
-      <Field label="Setting" hint="Where are we, what just happened, what are people about to do?"><Text area rows={2} value={f.setting} onInput={v => set({ setting: v })} /></Field>
+      <Field label="Setting" hint="Where are we, and what just happened? Say if this is before or after the big moment of the Event."><Text area rows={2} value={f.setting} onInput={v => set({ setting: v })} /></Field>
       <Field label="Established facts" hint="Things the history already settled. Nothing new here.">
         <Chips items={facts.map(x => ({ id: x.id, label: x.t }))} onRemove={id => { const v = { ...f.facts }; delete v[id]; set({ facts: v }); }} />
         {sugg.length > 0 && <div class="sugg">{sugg.slice(0, 4).map(s => <button key={s} onClick={e => { e.preventDefault(); set({ facts: { ...f.facts, [M.rid(5)]: { t: s } } }); }}><Plus />{s}</button>)}</div>}
@@ -138,9 +148,9 @@ export function SceneForm({ at }) {
       {!play && <>
         <Field label="What happens"><Text area rows={4} value={f.text} onInput={v => set({ text: v })} /></Field>
         <Field label="Answer"><Text area rows={2} value={f.answer} onInput={v => set({ answer: v })} /></Field>
-        <div class="field"><span class="lab">Tone</span><TonePick value={f.tone} onChange={v => set({ tone: v })} oracle={g.settings?.oracle} mood={g.settings?.mood} />{!solo && <small>Talk it over with the table before you choose.</small>}</div>
+        <div class="field"><span class="lab">Tone</span><TonePick value={f.tone} onChange={v => set({ tone: v })} oracle={g.settings?.oracle} mood={g.settings?.mood} /><WhyField tone={f.tone} value={f.why} onInput={v => set({ why: v })} />{!solo && <small>Talk it over with the table before you choose.</small>}</div>
       </>}
-      <CodexLinks value={f.links} onChange={v => set({ links: v })} />
+      <PageLinks f={f} set={set} />{!explore && <LegacyPick f={f} set={set} />}
     </div>
     <footer class="pfoot"><button class="btn" onClick={close}>Close, keep draft</button><button class="btn primary" disabled={!ok} onClick={add}>{play ? (solo ? 'Open the Stage' : 'Start Scene') : 'Add Scene'}</button></footer>
   </Box>;
@@ -154,7 +164,8 @@ export function EditForm({ id }) {
   const close = () => ui.set({ panel: null, sel: id });
   const save = () => {
     const b = `${M.coll[c.type]}/${id}/`, p = {};
-    for (const k of c.type === 'scene' ? ['question', 'setting', 'text', 'answer', 'tone', 'links'] : ['title', 'desc', 'tone', 'link', 'links']) if (JSON.stringify(f[k] ?? null) !== JSON.stringify(c[k] ?? null)) p[b + k] = typeof f[k] === 'string' ? f[k].trim() : f[k] ?? null;
+    for (const k of c.type === 'scene' ? ['question', 'setting', 'text', 'answer', 'tone', 'why', 'legacy', 'links'] : ['title', 'desc', 'tone', 'why', 'legacy', 'link', 'links']) if (JSON.stringify(f[k] ?? null) !== JSON.stringify(c[k] ?? null)) p[b + k] = typeof f[k] === 'string' ? f[k].trim() || (k === 'why' ? null : '') : f[k] ?? null;
+    Object.assign(p, freshPages(f, store.pid));
     if (Object.keys(p).length) { if (!store.allowed(p)) return; store.commit(p); toast('Card saved.', ['Undo', () => store.undo()]); } close();
   };
   return <Box tag="section" kind="dock" class="panel dock form" aria-label="Edit card">
@@ -171,8 +182,8 @@ export function EditForm({ id }) {
         <Field label="What the table should picture"><Text area rows={4} value={f.desc} onInput={v => set({ desc: v })} /></Field>
         <Field label="Link to the Focus"><Text value={f.link} onInput={v => set({ link: v })} /></Field>
       </>}
-      {!M.isLiveScene(c) && <div class="field"><span class="lab">Tone</span><TonePick value={f.tone} onChange={v => set({ tone: v })} /></div>}
-      <CodexLinks value={f.links} onChange={v => set({ links: v })} />
+      {!M.isLiveScene(c) && <div class="field"><span class="lab">Tone</span><TonePick value={f.tone} onChange={v => set({ tone: v, ...(v !== f.tone ? { why: '' } : {}) })} /><WhyField tone={f.tone} value={f.why} onInput={v => set({ why: v })} /></div>}
+      <PageLinks f={f} set={set} /><LegacyPick f={f} set={set} />
     </div>
     <footer class="pfoot"><button class="btn" onClick={close}>Cancel</button><button class="btn primary" onClick={save}>Save</button></footer>
   </Box>;
@@ -217,10 +228,10 @@ export function Inspector({ id }) {
       {c.setting && <><h4>Setting</h4><p class="pre"><Linked t={c.setting} /></p></>}
       {c.text && <><h4>What happens</h4><p class="pre"><Linked t={c.text} /></p></>}
       {c.type === 'scene' && <><h4>Answer</h4><p class="pre">{c.answer ? <Linked t={c.answer} /> : (M.isLiveScene(c) ? 'Being played now.' : 'The table let this one go unanswered.')}</p></>}
-      {c.link && <><h4>Link to the Focus</h4><p>{c.link}</p></>}
+      <Why c={c} />{c.link && <><h4>Link to the Focus</h4><p>{c.link}</p></>}
       {ents.length > 0 && <><h4>In the codex</h4><Chips items={ents.map(e => ({ id: e.id, label: e.name, onClick: () => openEntry(ui, e.id) }))} /></>}
       {kids.length > 0 && <><h4>{c.type === 'period' ? 'Events' : 'Scenes'}</h4><ul class="kids">{kids.map(k => <li key={k.id}><button onClick={() => ui.set({ sel: k.id, level: ui.s.level === 'eras' ? 'chronicle' : ui.s.level, focusOn: { id: k.id, n: Date.now() } })}><Tone t={k.tone} />{k.title || k.question}</button></li>)}</ul></>}
-      <p class="meta">{c.by && g.players?.[c.by] ? <>Added by <Who p={g.players[c.by]} /></> : 'Made together during setup'}{c.focus && g.focuses?.[c.focus] ? <> under the Focus "{g.focuses[c.focus].text}"</> : null}</p>
+      <p class="meta">{c.by && g.players?.[c.by] ? <>Added by <Who p={g.players[c.by]} /></> : 'Made together during setup'}{c.focus && g.focuses?.[c.focus] ? <> under the Focus "{g.focuses[c.focus].text}"</> : null}{c.legacy && g.legacies?.[c.legacy] ? <> for the Legacy "{g.legacies[c.legacy].text}"</> : null}</p>
     </div>
     <CardTools id={id} />
   </Box>;
@@ -230,7 +241,7 @@ export function Inspector({ id }) {
 export function FocusForm() {
   const { store, ui } = useT(), g = store.game, [v, set, drop] = useDraft('focus-' + g.createdAt, () => ({ t: '' }));
   useEffect(() => { store.setAct({ k: 'write', kind: 'focus' }); return () => store.setAct(null); }, []);
-  const old = [...new Set([...M.vals(g.legacies).map(l => l.text), ...M.sorted(g.focuses, 'at').map(f => f.text)])];
+  const old = [...new Set([...M.legs(g).map(l => l.text), ...M.sorted(g.focuses, 'at').map(f => f.text)])];
   const go = () => { if (!store.allowed({ turn: 1 })) return; const id = M.rid(); store.commit({ ['focuses/' + id]: { text: v.t.trim(), by: store.pid, round: g.turn.round, at: Date.now() }, 'turn/focus': id, 'turn/step': 'make', 'turn/i': 0, 'turn/made': null }); drop(); ui.set({ panel: null }); };
   return <Box tag="section" kind="dock" class="panel dock form" aria-label="Choose the Focus"><FormHead title="Choose the Focus" onClose={() => ui.set({ panel: null })} />
     <div class="pbody"><p class="hint">Everything made this round has to relate to it. One person or one incident works better than a big idea. It can be brand new.</p>
@@ -241,14 +252,14 @@ export function FocusForm() {
 export function LegacyForm() {
   const { store, ui } = useT(), g = store.game, me = store.pid, solo = M.seats(g).length === 1;
   useEffect(() => { store.setAct({ k: 'write', kind: 'legacy' }); return () => store.setAct(null); }, []);
-  const mine = M.vals(g.legacies).filter(l => l.by === me), cap = solo ? g.settings?.legacyCap || 3 : 1, full = mine.length >= cap;
+  const mine = M.legs(g).filter(l => l.by === me), cap = solo ? g.settings?.legacyCap || 3 : 1, full = mine.length >= cap;
   const [f, set] = useState({ t: '', cat: 'lore', codex: true, drop: mine[0]?.id });
   const fid = g.turn.focus, cards = M.allCards(g).filter(c => c.focus && c.focus === fid);
   const opts = [...new Set([g.focuses?.[fid]?.text, ...M.vals(g.codex).filter(e => cards.some(c => M.entryOnCard(e, c))).map(e => e.name), ...cards.filter(c => c.type !== 'scene').map(c => c.title)].filter(Boolean))];
   const go = () => {
     if (!store.allowed({ turn: 1 })) return;
     const id = M.rid(), text = f.t.trim(), p = { ['legacies/' + id]: { text, by: me, at: Date.now() }, ...M.endTurnPatch(g) };
-    if (full && g.legacies[f.drop]) { p['legacies/' + f.drop] = null; if (!solo) p.legacyDrop = { ...g.legacies[f.drop], key: f.drop }; }
+    if (full && g.legacies[f.drop]) { p[`legacies/${f.drop}/gone`] = true; if (!solo) p.legacyDrop = { ...g.legacies[f.drop], key: f.drop }; }
     const old = M.vals(g.codex).find(e => M.fold(e.name) === M.fold(text));
     if (f.codex && !old) p['codex/' + M.rid()] = { cat: f.cat, name: text, by: me, at: Date.now() };
     store.commit(p); ui.set({ panel: null });

@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Clapperboard, X, Maximize2, Hourglass, Send, MessageSquare, Hand, Dices, Check, Lock, Trash2, Swords, Bold, Italic, Pencil, UserPlus, ArrowRightLeft, Info, MessageCircle, Footprints, Cloud, Eye, Plus } from 'lucide-preact';
 import { Box } from './motion.jsx';
 import * as M from './model.js';
-import { useT, Field, Text, LiveText, Chips, Avatar, Who, Tone, TonePick, Seg, Dots, toast, ask, AddLine, Sure, Soft } from './core.jsx';
+import { useT, Field, Text, LiveText, Chips, Avatar, Who, Tone, TonePick, Seg, Dots, toast, ask, AddLine, Sure, Soft, Why, WhyField } from './core.jsx';
 import { Picker, Linked, linked, openEntry } from './rich.jsx';
 import { openForm, passes, CardTools } from './forms.jsx';
 
@@ -65,14 +65,15 @@ function TwoFates({ sc }) {
 
 // ---------- Ending ----------
 export function EndScene({ sc }) {
-  const { store, ui } = useT(), g = store.game, me = store.pid, solo = M.isSolo(g), [ans, setAns] = useState(''), lean = M.toneLean(g, sc), [own, setOwn] = useState('');
+  const { store, ui } = useT(), g = store.game, me = store.pid, solo = M.isSolo(g), [ans, setAns] = useState(''), lean = M.toneLean(g, sc), [own, setOwn] = useState(''), [why, setWhy] = useState('');
   if (sc.status !== 'playing') return null;
   const tone = solo ? own : lean.tone, st = M.seats(g), evt = g.events[sc.event];
-  const end = (moot) => { const id = sc.id; store.commit({ [`scenes/${id}/status`]: moot ? 'moot' : 'done', [`scenes/${id}/answer`]: moot ? null : ans.trim(), [`scenes/${id}/tone`]: tone || lean.tone, activeScene: null, push: null }); ui.set({ level: 'chronicle', stageId: null, sel: id, focusOn: { id, n: Date.now() } }); toast(moot ? 'Scene ended without an answer.' : 'Scene added to the history.', ['Undo', () => store.undo()]); };
+  const end = (moot) => { const id = sc.id; store.commit({ [`scenes/${id}/status`]: moot ? 'moot' : 'done', [`scenes/${id}/answer`]: moot ? null : ans.trim(), [`scenes/${id}/tone`]: tone || lean.tone, [`scenes/${id}/why`]: why.trim() || null, activeScene: null, push: null }); ui.set({ level: 'chronicle', stageId: null, sel: id, focusOn: { id, n: Date.now() } }); toast(moot ? 'Scene ended without an answer.' : 'Scene added to the history.', ['Undo', () => store.undo()]); };
   return <section class="endscene"><h4 class="sect"><Check />End the Scene and judge the tone</h4>
     <Field label="Answer to the Question"><Text area rows={2} value={ans} onInput={setAns} placeholder="The Scene ends as soon as the table knows" /></Field>
     {solo ? <TonePick value={own} onChange={setOwn} oracle mood={g.settings?.mood} /> : <><div class="leans">{['light', 'dark'].map(k => <button key={k} class={'lean ' + k + (sc.lean?.[me] === k ? ' on' : '')} aria-pressed={sc.lean?.[me] === k} onClick={() => store.commit({ [`scenes/${sc.id}/lean/${me}`]: sc.lean?.[me] === k ? null : k })}><Tone t={k} />{k === 'light' ? 'Light' : 'Dark'}<span>{st.filter(s => sc.lean?.[s.id] === k).map(s => <Avatar key={s.id} p={s} size={20} />)}</span></button>)}</div>
       <small class="hint">{lean.why === 'majority' ? `The table leans ${lean.tone === 'light' ? 'Light' : 'Dark'}.` : `${lean.why === 'tie' ? 'It is a tie' : 'Nobody has leaned yet'}, so it becomes the opposite of the Event: ${lean.tone === 'light' ? 'Light' : 'Dark'}.`}</small></>}
+    <WhyField tone={tone} value={why} onInput={setWhy} />
     <button class="btn primary full" disabled={!ans.trim() || (solo && !own)} onClick={() => end(false)}>Conclude Scene</button>
     <button class="btn full quiet" onClick={async () => { if (await ask({ title: 'Call the Scene moot?', lines: ['It ends without an answer. The card stays in the history.'], yes: 'Call it moot' })) end(true); }}>Call it moot</button></section>;
 }
@@ -206,7 +207,7 @@ export function Stage() {
     <header class="panel stage-head"><nav class="crumb" aria-label="Where this Scene is"><span>{pe?.title}</span><i>›</i><button class="link" onClick={() => ui.set({ level: 'chronicle', stageId: null, sel: sc.event, focusOn: { id: sc.event, n: Date.now() } })}>{ev?.title}</button><i>›</i><span>{live ? 'Active Scene' : 'Scene'}</span></nav><ReqBan sc={sc} /><button class="icon ghost" aria-label="Close the Stage" onClick={leave}><X /></button>
       <Soft tag="h2" class="serif q">{sc.question}</Soft>
       <div class="setrow"><div><h5>Setting</h5><Soft><p class="pre">{sc.setting ? <Linked t={sc.setting} /> : 'Not described.'}</p></Soft></div><Facts sc={sc} /></div>
-      {!live && <div class="answer"><Tone t={sc.tone} /><div><h5>Answer</h5><Soft><p class="serif">{sc.answer || 'The table let this one go unanswered.'}</p></Soft></div></div>}</header>
+      {!live && <div class="answer"><Tone t={sc.tone} /><div><h5>Answer</h5><Soft><p class="serif">{sc.answer || 'The table let this one go unanswered.'}</p></Soft><Why c={sc} /></div></div>}</header>
     {live && !store.canPlay && <p class="note"><Info />This Scene waits until the next session.</p>}<OrderLine sc={sc} />
     {chars.length > 0 && <Soft row class={'chars' + (chars.length > 4 ? ' many' : '')}>{chars.map(c => <CharCard key={c.id} c={c} sc={sc} />)}</Soft>}
     {sc.status === 'cast' && <Join sc={sc} />}
@@ -234,12 +235,12 @@ export function ScenePanel({ id }) {
       <button class="link quiet evl" onClick={() => ui.set({ sel: sc.event, focusOn: { id: sc.event, n: Date.now() } })}>Event: {g.events[sc.event]?.title}</button><h3 class="serif big">{sc.question}</h3>
       {sc.setting && <><h4>Setting</h4><p class="pre"><Linked t={sc.setting} /></p></>}{f.length > 0 && <><h4>Established facts</h4><ol class="mfacts">{f.map(x => <li key={x.id}><Linked t={x.t} /></li>)}</ol></>}<ReqBan sc={sc} />
       {sc.text && <><h4>What happens</h4><p class="pre"><Linked t={sc.text} /></p></>}
-      {!live && <><h4>Answer</h4><p class="serif ansl">{sc.answer ? <Linked t={sc.answer} /> : 'The table let this one go unanswered.'}</p></>}
+      {!live && <><h4>Answer</h4><p class="serif ansl">{sc.answer ? <Linked t={sc.answer} /> : 'The table let this one go unanswered.'}</p><Why c={sc} /></>}
       <OrderLine sc={sc} small />{chars.length > 0 && <ul class="mchars">{chars.map(x => <MiniChar key={x.id} c={x} sc={sc} />)}</ul>}<Join sc={sc} />
       {live && !store.canPlay && <p class="note"><Info />This Scene waits until the next session.</p>}</div>
       {push === 'push' ? <Push key={g.push?.id || 'new'} sc={sc} start={!g.push} done={() => setMode(null)} /> : push === 'end' ? <><EndScene sc={sc} /><button class="btn full quiet" onClick={() => setMode(null)}>Not yet</button></> : (playing || M.has(sc.log) || M.has(sc.notes)) && <Log sc={sc} />}
       {id && ents.length > 0 && <><h4>In the codex</h4><Chips items={ents.map(e => ({ id: e.id, label: e.name, onClick: () => openEntry(ui, e.id) }))} /></>}{id && sc.link && <><h4>Link to the Focus</h4><p>{sc.link}</p></>}
-      {id && !live && <p class="meta">{sc.by && g.players?.[sc.by] && <>Added by <Who p={g.players[sc.by]} /></>}{sc.focus && g.focuses?.[sc.focus] ? <> under the Focus "{g.focuses[sc.focus].text}"</> : null}</p>}
+      {id && !live && <p class="meta">{sc.by && g.players?.[sc.by] && <>Added by <Who p={g.players[sc.by]} /></>}{sc.focus && g.focuses?.[sc.focus] ? <> under the Focus "{g.focuses[sc.focus].text}"</> : null}{sc.legacy && g.legacies?.[sc.legacy] ? <> for the Legacy "{g.legacies[sc.legacy].text}"</> : null}</p>}
       {playing && store.canPlay && !push && <div class="mplay"><button class="btn" onClick={() => setMode('push')}>{solo ? <Dices /> : <Swords />}{solo ? 'Two fates' : 'Push'}</button><button class="btn" onClick={() => setMode('end')}><Check />End the Scene</button></div>}</div>
     {id && !live && <CardTools id={sc.id} />}</Box>;
 }

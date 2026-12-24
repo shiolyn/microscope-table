@@ -236,13 +236,17 @@ The first Focus comes after setup :: İlk Focus kurulumdan sonra gelir
 Fold the Compass :: Compass'ı kapat
 Open the Compass :: Compass'ı aç
 Palette, Legacies and earlier Focuses :: Palette, Legacy'ler ve geçmiş Focus'lar
-Compass :: Compass
+COMPASS :: COMPASS
 Yes, allowed :: Evet, serbest
 No, banned :: Hayır, yasak
 Nothing added. :: Eklenen yok.
 Nothing banned. :: Yasaklanan yok.
 Change the Palette :: Palette'i değiştir
 Legacies :: Legacy'ler
+Show the cards of this Legacy :: Bu Legacy'nin kartlarını göster
+Open its page :: Sayfasını aç
+Open the page of {0} :: {0} sayfasını aç
+Let go :: Bırakılanlar
 The first one is chosen at the end of a Focus. :: İlki bir Focus'un sonunda seçilir.
 Focus history :: Geçmiş Focus'lar
 Earlier Focuses are kept here. :: Önceki Focus'lar burada durur.
@@ -512,7 +516,7 @@ Require or ban up to two characters each. :: En fazla ikişer karakteri zorunlu 
 Going right, everyone picks a character, then reveals one thought. :: Sağa doğru sırayla herkes bir karakter seçer, sonra bir düşüncesini açar.
 Play. Shape the world through what your character notices. You decide what happens to your own character. :: Oynayın. Dünyayı karakterinin fark ettikleriyle şekillendir. Kendi karakterine ne olacağına sen karar verirsin.
 Stop as soon as the Question is answered and judge the tone together. :: Soru cevaplanır cevaplanmaz durun ve tona birlikte karar verin.
-If you like another idea better than what someone just described, Push. Others may add ideas of their own. Everyone votes at once with one to five fingers, on up to two ideas. You cannot Push another player's main character, only what happens to them. :: Birinin az önce anlattığından daha çok sevdiğin bir fikir varsa Push yap. Diğerleri de kendi fikirlerini ekleyebilir. Herkes aynı anda, en fazla iki fikre, bir ile beş parmak arası oy verir. Başka bir oyuncunun ana karakterini Push'layamazsın, yalnızca başına gelenleri.
+If you like another idea better than what someone just described, Push. Others may add ideas of their own. Everyone votes at once with one to five fingers, on up to two ideas. You cannot Push another player's main character, only what happens to them. If you want to say that somebody's character knew something all along, that is a Push too. :: Birinin az önce anlattığından daha çok sevdiğin bir fikir varsa Push yap. Diğerleri de kendi fikirlerini ekleyebilir. Herkes aynı anda, en fazla iki fikre, bir ile beş parmak arası oy verir. Başka bir oyuncunun ana karakterini Push'layamazsın, yalnızca başına gelenleri. Birinin karakteri bir şeyi baştan beri biliyordu demek istiyorsan, bu da bir Push'tur.
 Microscope is by Ben Robbins, Lame Mage Productions. This is a home-made table for people who own the book: {0} :: Microscope, Ben Robbins'in oyunudur (Lame Mage Productions). Bu, kitaba sahip olanlar için ev yapımı bir masa: {0}
 
 # Ayarlar
@@ -541,6 +545,12 @@ Remind me :: Hatırlat
 Do not allow it :: İzin verme
 Stay quiet :: Sessiz kal
 Turns in each Focus: {0} :: Her Focus'taki hamle sayısı: {0}
+Animations :: Animasyonlar
+Follow the system :: Sisteme uy
+On :: Açık
+Off :: Kapalı
+Your system has animations switched off, so this site shows none. :: Bilgisayarında animasyonlar kapalı, bu yüzden site de göstermiyor.
+Soft movement when panels open and close. Only on this device. :: Paneller açılıp kapanırken yumuşak hareket. Yalnızca bu cihazda.
 Legacies you can keep: {0} :: Saklayabileceğin Legacy sayısı: {0}
 Show the Oracle (dice and ideas) at this table :: Bu masada Oracle'ı göster (zar ve fikirler)
 Longer rounds when only two people play :: Yalnızca iki kişi oynarken daha uzun turlar
@@ -618,11 +628,21 @@ Go back :: Geri dön
 Take a seat first to add cards. :: Kart eklemek için önce masaya otur.
 A Scene sits inside an Event. Add an Event first. :: Scene bir Event'in içinde durur. Önce bir Event ekle.
 {0} will be linked to this {1}. :: {0}, bu {1} kartına bağlanacak.
-Worldbuilding links :: Worldbuilding bağlantıları
-Choose an entry or type a new name :: Bir sayfa seç ya da yeni bir isim yaz
-New names are added as :: Yeni isimlerin türü
-Category for new entries :: Yeni sayfaların kategorisi
-Names you write on the card are linked on their own. :: Karta yazdığın isimler kendiliğinden bağlanır.
+Who and what is in it? :: İçinde kim ve ne var?
+Choose a place or type a new one :: Bir mekân seç ya da yenisini yaz
+Choose a thing or type a new one :: Bir nesne seç ya da yenisini yaz
+Choose a group or type a new one :: Bir topluluk seç ya da yenisini yaz
+Choose a record or type a new one :: Bir kayıt seç ya da yenisini yaz
+New names get their page when you add the card. :: Yeni isimlerin sayfası, kartı eklediğinde açılır.
+Optional. Names you write on the card are linked on their own. :: İsteğe bağlı. Karta yazdığın isimler kendiliğinden bağlanır.
+Which Legacy do you explore? :: Hangi Legacy'yi keşfediyorsun?
+Does it belong to a Legacy? :: Bir Legacy ile ilgisi var mı?
+Optional. The Compass then shows this card with its Legacy. :: İsteğe bağlı. Seçersen Compass bu kartı o Legacy ile gösterir.
+Why this tone :: Bu tonun nedeni
+Why is it Dark? (optional) :: Neden Dark? (isteğe bağlı)
+Why is it Light? (optional) :: Neden Light? (isteğe bağlı)
+Dark, because :: Dark, çünkü
+Light, because :: Light, çünkü
 When :: Ne zaman
 Between "{0}" and "{1}" :: "{0}" ile "{1}" arasında
 In Period :: Hangi Period'da
@@ -658,7 +678,7 @@ Question :: Soru
 Loaded and specific works best. Anything the Question states will happen. :: En iyisi yüklü ve net bir Soru. Soru'nun söylediği her şey gerçekleşir.
 Why does the captain open the gate, even though he knows who is outside? :: Kaptan dışarıda kimin olduğunu bildiği halde kapıyı neden açıyor?
 Setting :: Ortam
-Where are we, what just happened, what are people about to do? :: Neredeyiz, az önce ne oldu, insanlar ne yapmak üzere?
+Where are we, and what just happened? Say if this is before or after the big moment of the Event. :: Neredeyiz, az önce ne oldu? Event'teki asıl olaydan önce mi sonra mı olduğunu da söyle.
 Established facts :: Bilinen gerçekler
 Established facts{0} :: Bilinen gerçekler{0}
 Things the history already settled. Nothing new here. :: Tarihin zaten kesinleştirdiği şeyler. Burada yeni bir şey yok.
@@ -694,7 +714,9 @@ Being played :: Oynanıyor
 Made together during setup :: Kurulumda birlikte yapıldı
 In the codex :: Codex'te
 Added by {0} :: Ekleyen: {0}
-under the Focus "{0}" :: , Focus: "{0}"
+under the Focus "{0}" :: (Focus: "{0}")
+for the Legacy "{0}" :: (Legacy: "{0}")
+No card belongs to it yet :: Henüz ona ait bir kart yok
 Choose the Focus :: Focus'u seç
 Everything made this round has to relate to it. One person or one incident works better than a big idea. It can be brand new. :: Bu turda eklenen her şey onunla ilgili olmalı. Tek bir kişi ya da olay, büyük bir fikirden daha iyi işler. Yepyeni bir şey de olabilir.
 The last days of Queen Isolde :: Kraliçe Isolde'nin son günleri
@@ -1109,6 +1131,7 @@ the Scene :: Scene
 the page :: sayfa
 description :: açıklama
 link to the Focus :: Focus'la bağı
+reason for the tone :: tonun nedeni
 linked pages :: bağlı sayfalar
 key traits :: temel özellikler
 other names :: diğer adları
@@ -1160,6 +1183,7 @@ took {0} off the Palette :: {0}, Palette'ten çıkarıldı
 chose the Focus {0} :: Focus seçildi: {0}
 changed the Focus {0} :: Focus değişti: {0}
 chose the Legacy {0} :: Legacy seçildi: {0}
+picked up the Legacy {0} :: Legacy sahiplenildi: {0}
 let go of the Legacy {0} :: Legacy bırakıldı: {0}
 changed the Legacy {0} :: Legacy değişti: {0}
 added {0} on the canvas :: Canvas'a eklendi: {0}
@@ -1226,7 +1250,7 @@ Players: {0} :: Oyuncular: {0}
 Still open :: Henüz açık
 **Yes:** {0} :: **Evet:** {0}
 **No:** {0} :: **Hayır:** {0}
-- **Answer:** {0} :: - **Cevap:** {0}
+- **Answer:** {0}{1} :: - **Cevap:** {0}{1}
 ## History :: ## Tarih
 ## Focuses :: ## Focus'lar
 ## Legacies :: ## Legacy'ler

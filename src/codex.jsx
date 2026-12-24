@@ -1,23 +1,17 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { BookOpen, Search, Plus, X, Pencil, Link2, Trash2, ArrowLeft, ArrowRight, ArrowUp, UserRound, MapPin, Gem, Flag, ScrollText, ChevronDown, Crosshair, FolderPlus, ImagePlus, Camera, FileText, Info, History, Waypoints, LayoutGrid } from 'lucide-preact';
+import { BookOpen, Search, Plus, X, Pencil, Link2, Trash2, ArrowLeft, ArrowRight, ArrowUp, Crosshair, FolderPlus, ImagePlus, Camera, FileText, Info, History, Waypoints, LayoutGrid } from 'lucide-preact';
 import * as M from './model.js';
 import { lang, loc } from './i18n.js';
 import { ls } from './store.js';
 import { MediaButton, MediaPanel } from './media.jsx';
-import { useT, Tone, Seg, Field, Text, Chips, ask, toast, liveMap, Modal, Dots, AddLine, KIND, Sure, picks, Picks } from './core.jsx';
+import { useT, Tone, Seg, Field, Text, Chips, ask, toast, liveMap, Modal, Dots, AddLine, KIND, Sure, picks, Picks, CatIcon, Fold } from './core.jsx';
 import { Box } from './motion.jsx';
 import { RelMap, RelEditor, KIND_NAMES } from './relmap.jsx';
 import { relOf } from './graph.js';
 import { openForm } from './forms.jsx';
 import { Pic, Picker, Linked, RichView, RichEditor, openEntry, plain, words } from './rich.jsx';
 
-const ICON = { characters: UserRound, locations: MapPin, artifacts: Gem, factions: Flag, lore: ScrollText }, CatIcon = ({ c }) => { const I = ICON[c]; return I ? <I /> : null; };
-/** One category of connected pages. Folding it away is remembered on this device, for every page. */
-function Fold({ id, n, children }) {
-  const [shut, set] = useState(!!ls.get('fold', {})[id]), flip = () => { const o = { ...ls.get('fold', {}) }; shut ? delete o[id] : (o[id] = 1); ls.set('fold', o); set(!shut); };
-  return <div class={'conng' + (shut ? ' shut' : '')}><h5><button aria-expanded={!shut} onClick={flip}><CatIcon c={id} />{M.CATS[id]}<small>{n}</small><ChevronDown class="chev" /></button></h5><div class="folds" inert={shut}><div>{children}</div></div></div>;
-}
-const isLegacy = (g, e) => M.vals(g.legacies).find(l => M.fold(l.text) === M.fold(e.name));
+const isLegacy = (g, e) => M.legs(g).find(l => M.fold(l.text) === M.fold(e.name));
 
 export function Codex() {
   const t = useT(), { store, ui } = t, g = store.game, [q, setQ] = useState(''), cat = ui.s.cat || 'all', form = ui.s.codexForm, live = liveMap(store), pk = picks(store, ui), all = M.vals(g.codex).sort((a, b) => a.name.localeCompare(b.name)), can = store.canWrite;
@@ -116,7 +110,7 @@ function Detail({ e, live, pk, edit }) {
     {write ? <RichEditor id={e.id} value={e.body} onClose={() => setWrite(false)} onSave={async h => { setWrite(false); if (h !== (e.body || null) && (await store.commit({ [`codex/${e.id}/body`]: h })) === false) return false; toast('Article saved.'); }} /> : e.body ? <RichView html={e.body} self={e.id} /> : can && !draft ? <button class="artempty" disabled={busy} onClick={() => setWrite(true)}><FileText /><span><b>Write the article</b>As long as you like. Names of other entries turn into links on their own.</span></button> : <p class="hint">{draft ? 'You have text here that is not saved yet.' : 'Nothing written yet.'}</p>}
   </article>
   <aside class="codex-side"><div class="mtop">{media}</div>
-    <section><h4>Connected entries</h4>{conn.length ? Object.keys(M.CATS).map(k => { const l = conn.filter(x => x.cat === k); return l.length ? <Fold key={k} id={k} n={l.length}><ul class="connlist">{l.map(x => { const r = relOf(g, e.id, x.id), known = r && (r.label || r.kind); return <li key={x.id} class={known ? 'k-' + (r.kind || 'none') : ''}><button onClick={() => openEntry(ui, x.id)}><Pic e={x} size={34} /><span><b>{x.name}</b>{known && <em class="reltag">{r.one && (r.from === e.id ? <ArrowRight aria-label="from here" /> : <ArrowLeft aria-label="towards here" />)}{r.label || KIND_NAMES[r.kind]}</em>}<small>{x.role || M.CAT_ONE[x.cat]}</small></span></button>{can && <button class="icon ghost x" aria-label={`Relationship with ${x.name}`} title="Say what they are to each other" onClick={() => setRel(x.id)}><Pencil /></button>}{e.with?.[x.id] && can && <button class="icon ghost x" aria-label={`Disconnect ${x.name}`} title="Disconnect" onClick={() => store.commit({ [`codex/${e.id}/with/${x.id}`]: null })}><X /></button>}</li>; })}</ul></Fold> : null; }) : <p class="hint">Entries that share a card or name each other show up here.</p>}
+    <section><h4>Connected entries</h4>{conn.length ? Object.keys(M.CATS).map(k => { const l = conn.filter(x => x.cat === k); return l.length ? <Fold key={k} cls="conng" id={k} icon={<CatIcon c={k} />} title={M.CATS[k]} n={l.length}><ul class="connlist">{l.map(x => { const r = relOf(g, e.id, x.id), known = r && (r.label || r.kind); return <li key={x.id} class={known ? 'k-' + (r.kind || 'none') : ''}><button onClick={() => openEntry(ui, x.id)}><Pic e={x} size={34} /><span><b>{x.name}</b>{known && <em class="reltag">{r.one && (r.from === e.id ? <ArrowRight aria-label="from here" /> : <ArrowLeft aria-label="towards here" />)}{r.label || KIND_NAMES[r.kind]}</em>}<small>{x.role || M.CAT_ONE[x.cat]}</small></span></button>{can && <button class="icon ghost x" aria-label={`Relationship with ${x.name}`} title="Say what they are to each other" onClick={() => setRel(x.id)}><Pencil /></button>}{e.with?.[x.id] && can && <button class="icon ghost x" aria-label={`Disconnect ${x.name}`} title="Disconnect" onClick={() => store.commit({ [`codex/${e.id}/with/${x.id}`]: null })}><X /></button>}</li>; })}</ul></Fold> : null; }) : <p class="hint">Entries that share a card or name each other show up here.</p>}
       {can && M.vals(g.codex).length > conn.length + 1 && <Picker exclude={Object.fromEntries([e, ...conn].map(x => [x.id, true]))} placeholder="Connect another entry" onPick={x => store.commit({ [`codex/${e.id}/with/${x.id}`]: true })} />}{conn.length > 0 && <button class="link" onClick={() => ui.set({ rmap: true, relSel: e.id, entry: null })}>Show on the map</button>}{rel && <RelEditor a={e.id} b={rel} close={() => setRel(null)} />}</section>
     <section><h4>Timeline appearances</h4>{apps.length ? <ol class="apps">{apps.map(c => <li key={c.id}><button onClick={() => go(c)}><Tone t={c.tone} /><span><small>{KIND[c.type]}{c.type !== 'period' && `, ${g.periods[c.type === 'event' ? c.period : g.events[c.event].period]?.title}`}</small><b>{M.cardName(c)}</b>{c.answer && <span>{c.answer}</span>}</span></button></li>)}</ol> : <p class="hint">It becomes part of the history once a card mentions it.</p>}</section></aside>
     {link && <LinkDialog e={e} close={() => setLink(false)} go={kind => { setLink(false); openForm(t, kind, { links: { [e.id]: true } }); }} />}</>;
