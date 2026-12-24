@@ -47,7 +47,7 @@ function Left() {
   const now = M.legs(g), gone = M.sorted(g.legacies, 'at').filter(l => l.gone && M.legacyCards(g, l).length), fr = useRef(), pr = useRef(), at = useRef(0), shown = recalls(S.trace) ? S.trace : '';
   useLayoutEffect(() => { // centred on the screen, but never over the Focus card or the toolbar
     const f = () => { const el = pr.current, wide = innerWidth > 900; if (!el) return; if (!wide) { el.style.top = el.style.maxHeight = ''; return; } const top = 94 + fr.current.offsetHeight + 14, room = innerHeight - top - 104, b = el.querySelector('.cbody'); el.style.maxHeight = room + 'px'; const h = Math.min(b ? b.offsetTop + b.scrollHeight + 2 : el.scrollHeight + 2, room); el.style.top = Math.max(top, Math.min((innerHeight - h) / 2, innerHeight - 104 - h)) + 'px'; };
-    f(); const o = new ResizeObserver(f); o.observe(fr.current); [...(pr.current?.querySelectorAll('.cbody>*') || [])].forEach(c => o.observe(c)); addEventListener('resize', f); return () => { o.disconnect(); removeEventListener('resize', f); };
+    f(); const o = new ResizeObserver(f); o.observe(fr.current); if (pr.current) o.observe(pr.current); [...(pr.current?.querySelectorAll('.cbody>*') || [])].forEach(c => o.observe(c)); addEventListener('resize', f); return () => { o.disconnect(); removeEventListener('resize', f); };
   });
   const body = useRef(); useLayoutEffect(() => { if (S.left && body.current) body.current.scrollTop = at.current; }, [S.left]); // it opens where it was closed
   const hold = useMorph(pr, S.left), fold = v => { if (!v) at.current = body.current?.scrollTop || 0; hold(); ui.set({ left: v }); };

@@ -75,7 +75,8 @@ export function useMorph(ref, key) {
     const el = ref.current, old = was.current; if (!el) return; const b = el.getBoundingClientRect();
     if (k.current !== key && old && !calm() && !small()) {
       el.getAnimations().forEach(a => a.cancel()); const p = el.offsetParent.getBoundingClientRect(), f = r => ({ left: r.left - p.left + 'px', top: r.top - p.top + 'px', width: r.width + 'px', height: r.height + 'px', maxHeight: 'none', overflow: 'hidden' });
-      el.animate([f(old.box), f(b)], { duration: 380, easing: EASE }); const w = [...el.children].map(c => c.offsetWidth); [...el.children].forEach((c, i) => { c.style.width = w[i] + 'px'; const a = c.animate([{ opacity: 0 }, { opacity: 0, offset: 0.25 }, { opacity: 1 }], { duration: 380, easing: 'ease-out' }); a.onfinish = a.oncancel = () => (c.style.width = ''); });
+      const w = [...el.children].map(c => c.offsetWidth); // measured before anything moves, so that no line ever breaks on the way
+      el.animate([f(old.box), f(b)], { duration: 380, easing: EASE }); [...el.children].forEach((c, i) => { c.style.width = w[i] + 'px'; const a = c.animate([{ opacity: 0 }, { opacity: 0, offset: 0.25 }, { opacity: 1 }], { duration: 380, easing: 'ease-out' }); a.onfinish = a.oncancel = () => (c.style.width = ''); });
       const g = old.copy; Object.assign(g.style, { position: 'absolute', left: 0, top: 0, width: old.box.width + 'px', height: old.box.height + 'px', maxHeight: 'none', border: 0, background: 'none', boxShadow: 'none', zIndex: 1 }); el.append(g); g.scrollTop = old.top; const inner = g.querySelector('[data-scroll]'); if (inner) inner.scrollTop = old.inner; const a = g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 140, easing: 'ease-out', fill: 'forwards' }); a.onfinish = a.oncancel = () => g.remove();
     }
     k.current = key; was.current = { box: b };
