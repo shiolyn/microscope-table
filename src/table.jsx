@@ -159,8 +159,8 @@ function TurnBar() {
   const typing = id => Object.entries(store.peers).some(([u, v]) => u !== store.cid && v.pid === id && v.act);
   return <div class="panel turnbar"><button class={'orderbtn' + (rev ? ' rev' : '')} aria-expanded={expl} onClick={() => ui.set({ dlg: expl ? null : 'turns' })} title="See the order and why it works this way"><b>{solo ? 'Solo' : 'Turn order'}</b>{!solo && (rev ? <RotateCcw /> : <RotateCw />)}<small>{g.phase === 'setup' ? 'Setup' : rev ? 'Reversed for the Scene' : g.turn.step === 'make' ? `Turn ${(g.turn.i || 0) + 1} of ${seq.length}` : g.turn.step === 'focus' ? 'Focus' : 'Legacies'}</small></button>
     <div class="seats">{st.map(p => { const l = M.vals(g.legacies).filter(x => x.by === p.id); return <div class={'seat' + (cur === p.id ? ' cur' : '')} key={p.id} style={{ '--c': p.color }}><span class="av"><Avatar p={p} size={34} ring={cur === p.id} on={on(p.id)} />{lens === p.id && !solo && <em class="lens"><Crown />Lens</em>}{rev && <i class="n">{ord.indexOf(p.id) + 1}</i>}</span><span class="sn"><b>{p.name}{typing(p.id) && <Dots />}</b><small>{l.length ? `${l.length > 1 ? 'Legacies' : 'Legacy'}: ${l.map(x => x.text).join(', ')}` : on(p.id) ? 'No Legacy yet' : 'Away'}</small></span></div>; })}</div>
-    {!solo && <button class="btn primary chatbtn" aria-expanded={ui.s.chat} onClick={() => ui.set({ chat: !ui.s.chat, lastSeenChat: Date.now() })}><MessageCircle /><span>Chat</span>{chat > 0 && !ui.s.chat && <i class="badge">{chat}</i>}</button>}
-    {g.settings?.oracle && <button class="btn oracbtn" aria-expanded={ui.s.oracle} onClick={() => ui.set({ oracle: !ui.s.oracle })}><Dices /><span>Oracle</span></button>}
+    {!solo && <button class="btn primary chatbtn" title="Chat" aria-expanded={ui.s.chat} onClick={() => ui.set({ chat: !ui.s.chat, lastSeenChat: Date.now() })}><MessageCircle /><span>Chat</span>{chat > 0 && !ui.s.chat && <i class="badge">{chat}</i>}</button>}
+    {g.settings?.oracle && <button class="btn oracbtn" title="Oracle" aria-expanded={ui.s.oracle} onClick={() => ui.set({ oracle: !ui.s.oracle })}><Dices /><span>Oracle</span></button>}
   </div>;
 }
 function Turns() {

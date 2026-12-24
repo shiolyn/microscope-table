@@ -37,11 +37,13 @@ export function arrange(ids, es, have = {}) {
   const tied = ids.filter(i => deg[i] || have[i]), loose = ids.filter(i => !deg[i] && !have[i]), old = tied.filter(i => have[i]), fresh = tied.filter(i => !have[i]);
   old.forEach(i => (P[i] = { x: have[i][0], y: have[i][1] }));
   fresh.sort((a, b) => (deg[b] || 0) - (deg[a] || 0) || (a < b ? -1 : 1)).forEach((i, n) => { const near = E.filter(e => e.a === i || e.b === i).map(e => P[e.a === i ? e.b : e.a]).filter(Boolean), t = (hash(i) % 628) / 100, r = near.length ? 130 : 60 * Math.sqrt(n), c = near.length ? { x: near.reduce((s, p) => s + p.x, 0) / near.length, y: near.reduce((s, p) => s + p.y, 0) / near.length } : { x: 0, y: 0 }; P[i] = { x: c.x + Math.cos(t) * r, y: c.y + Math.sin(t) * r }; });
+  const roomy = Math.min(1.7, Math.max(1, 1 + (tied.length - 24) / 60)); // many pages need more air between them, and a page that everybody mentions must not pull all of them on top of itself
+  const pull = e => (e.rel ? 0.09 : 0.035 / Math.max(1, Math.sqrt(deg[e.a] * deg[e.b]) / 4));
   const move = fresh.map(i => P[i]), N = tied.map(i => P[i]), steps = fresh.length ? (tied.length > 160 ? 160 : 420) : 0;
   for (let s = 0; s < steps; s++) {
     const cool = 1 - s / steps, F = new Map(move.map(p => [p, [0, 0]]));
-    for (const p of move) { const f = F.get(p); for (const q of N) { if (p === q) continue; let dx = p.x - q.x, dy = (p.y - q.y) * 1.25, d2 = dx * dx + dy * dy || 1; if (d2 > 640000) continue; const d = Math.sqrt(d2), k = 26000 / d2 + (d < 150 ? (150 - d) * 0.32 : 0); f[0] += (dx / d) * k; f[1] += (dy / d) * k; } f[0] -= p.x * 0.012; f[1] -= p.y * 0.02; }
-    for (const e of E) { const a = P[e.a], b = P[e.b], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, len = e.rel ? (e.rel.label ? 215 : 190) : 240, k = (d - len) * (e.rel ? 0.09 : 0.035), fa = F.get(a), fb = F.get(b); if (fa) { fa[0] += (dx / d) * k; fa[1] += (dy / d) * k; } if (fb) { fb[0] -= (dx / d) * k; fb[1] -= (dy / d) * k; } }
+    for (const p of move) { const f = F.get(p); for (const q of N) { if (p === q) continue; let dx = p.x - q.x, dy = (p.y - q.y) * 1.25, d2 = dx * dx + dy * dy || 1; if (d2 > 640000) continue; const d = Math.sqrt(d2), k = (26000 * roomy * roomy) / d2 + (d < 150 * roomy ? (150 * roomy - d) * 0.32 : 0); f[0] += (dx / d) * k; f[1] += (dy / d) * k; } f[0] -= p.x * 0.012; f[1] -= p.y * (roomy > 1 ? 0.034 : 0.02); }
+    for (const e of E) { const a = P[e.a], b = P[e.b], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, len = e.rel ? (e.rel.label ? 215 : 190) : 240, k = (d - len * (roomy > 1 && e.rel ? 1.1 : roomy)) * pull(e), fa = F.get(a), fb = F.get(b); if (fa) { fa[0] += (dx / d) * k; fa[1] += (dy / d) * k; } if (fb) { fb[0] -= (dx / d) * k; fb[1] -= (dy / d) * k; } }
     for (const [p, f] of F) { const m = Math.hypot(f[0], f[1]) || 1, c = Math.min(m, 4 + 34 * cool); p.x += (f[0] / m) * c; p.y += (f[1] / m) * c; }
   }
   // pages without any connection stand in rows below the rest
