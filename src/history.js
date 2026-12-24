@@ -34,6 +34,7 @@ export function diff(g, patch) {
       }
     }
     else if (root === 'bigPicture') { if (same(g.bigPicture, next.bigPicture)) continue; put(path, g.bigPicture, next.bigPicture); items.push({ t: 'picture', a: 'edit', s: [clip(g.bigPicture, 110), clip(next.bigPicture, 110)] }); }
+    else if (root === 'name') { if (same(g.name, next.name)) continue; items.push({ t: 'room', a: 'rename', n: next.name, s: [clip(g.name, 60), clip(next.name, 60)] }); }
     else if (root === 'phase' && next.phase === 'play' && g.phase !== 'play') items.push({ t: 'table', a: 'play' });
     else if (root === 'settings' && id && !same(g.settings?.[id], next.settings?.[id])) items.push({ t: 'settings', a: 'edit', id, s: [String(g.settings?.[id] ?? ''), String(next.settings?.[id] ?? '')] });
     else if (root === 'groups' && id && !same(g.groups?.[id], next.groups?.[id])) { put('groups/' + id, g.groups?.[id], next.groups?.[id]); items.push({ t: 'groups', a: 'edit', id }); }

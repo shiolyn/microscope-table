@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { transform } from '../i18n.build.mjs';
 import tr from '../src/tr.js';
 const SAME = new Set(`Period|Event|Scene|Lens|Focus|Legacy|Palette|Push|Light|Dark|Laser|Oracle|Eras|Chronicle|Stage|Canvas|Timeline|Worldbuilding|Worldbuilding codex|MICROSCOPE|Microscope|Period:|Event:|Scene:|Period {0}|Period {0}: {1}|Event: {0}|Scene: {0}|{0}Scene{1}|Stage{0}|Solo|Video|{0}|XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX|ABCD-EFGH-JKLM|https://|lamemage.com|0123456789ABCDEFGHJKMNPQRSTVWXYZ|ABCDEFGHJKMNPQRSTUVWXYZ23456789|SHA-256|NFC|NFD|PBKDF2|AES-GCM|(prefers-color-scheme: dark)|ArrowDown|ArrowUp|Do not share this file with anyone. Whoever opens it becomes you.`.split('|')); // the last one is written into the file itself
-const found = [], used = new Set(); for (const f of readdirSync(new URL('../src/', import.meta.url))) if (/\.jsx?$/.test(f) && !['i18n.js', 'tr.js', 'tree.js', 'identity.js', 'sw.js'].includes(f)) transform(readFileSync(new URL('../src/' + f, import.meta.url), 'utf8'), f, tr, found);
+const found = [], used = new Set(); for (const f of readdirSync(new URL('../src/', import.meta.url))) if (/\.jsx?$/.test(f) && !['i18n.js', 'tr.js', 'tree.js', 'identity.js', 'sw.js', 'seeds.js'].includes(f)) transform(readFileSync(new URL('../src/' + f, import.meta.url), 'utf8'), f, tr, found);
 const has = (k, f) => { for (const x of [f + ':' + k, k]) if (x in tr) { used.add(x); return true; } return false; }, missing = [];
 const whole = new Set(found.filter(x => x.sure === 'mix' && has(x.k, x.file)).map(x => x.file + x.line));
 for (const x of found) {

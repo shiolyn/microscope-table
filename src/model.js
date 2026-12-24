@@ -25,7 +25,7 @@ export const has = o => !!o && Object.keys(o).length > 0;
 
 // ---------- session ----------
 /** Everything that is part of play. At a shared table it can only change while a session is running (the security rules agree). */
-export const LOCKED = new Set(['bigPicture', 'phase', 'setupStep', 'firstPass', 'palette', 'focuses', 'legacies', 'legacyDrop', 'turn', 'activeScene', 'push', 'notes', 'periods', 'events', 'scenes']);
+export const LOCKED = new Set(['bigPicture', 'phase', 'setupStep', 'setup', 'firstPass', 'poll', 'rest', 'palette', 'focuses', 'legacies', 'legacyDrop', 'turn', 'activeScene', 'push', 'notes', 'periods', 'events', 'scenes']);
 export const touchesPlay = patch => Object.keys(patch).some(k => LOCKED.has(k.split('/')[0]));
 export const idleMs = g => (g.settings?.idleMin || 60) * 60000;
 export const sessionLive = (g, now = Date.now()) => isSolo(g) || !!(g.session?.open && g.session.lastAt > now - idleMs(g));
@@ -196,12 +196,22 @@ export function warnings(g, me, kind, { parent, played, text } = {}) {
   for (const b of bannedHits(g, text)) w.push(`"${b}" is in the No column of the Palette.`);
   return w;
 }
+/** The name of the table, or its big picture while it has none. */
+export const nameOf = g => g.name || g.bigPicture || '';
+/** Before the first pass there is nothing to look at yet: the table shows the lobby or the setup alone. */
+export const curtain = g => g.phase === 'lobby' || (g.phase === 'setup' && (g.setupStep || 0) < 3);
+/** Whoever adds to the Palette now. It goes around, past those who have passed, until everybody has. */
 export function paletteTurn(g) {
-  // Nobody may end up more than one item ahead of anyone else.
-  const n = {}; seats(g).forEach(p => (n[p.id] = 0));
-  vals(g.palette).forEach(p => { if (n[p.pid] != null) n[p.pid]++; });
-  return n;
+  const s = seats(g), out = g.setup?.pass || {}, open = s.filter(p => !out[p.id]); if (!open.length) return null;
+  const i = s.findIndex(p => p.id === g.setup?.at); if (i < 0) return open[0].id;
+  return [...s.slice(i), ...s.slice(0, i)].find(p => !out[p.id]).id;
 }
+/** The patch after a player's go at the Palette: they added something, or they have nothing to add. The last pass ends it. */
+export function palettePatch(g, pid, pass) {
+  const s = seats(g), out = { ...g.setup?.pass, ...(pass && { [pid]: true }) }, i = s.findIndex(p => p.id === pid), next = [...s.slice(i + 1), ...s.slice(0, i + 1)].find(p => !out[p.id]);
+  return { ...(pass && { ['setup/pass/' + pid]: true }), 'setup/at': next?.id || null, ...(next ? {} : { setupStep: 3 }) };
+}
+export const palOpen = g => g.phase !== 'play' || g.settings?.palEdit !== false;
 
 // ---------- pushes ----------
 export function pushStage(g, p) {
@@ -229,13 +239,14 @@ export function toneLean(g, sc) {
 
 // ---------- new game ----------
 export const PLAYER_COLORS = ['#DB6B5C', '#CF952F', '#3F8586', '#7D8B47', '#8E5F8C', '#4F6FA3'];
-export function newGame({ mode, player, uid }) {
+export const defaults = solo => ({ guide: 'guide', extendTwo: true, mood: 5, soloTurns: 3, legacyCap: 3, oracle: solo, ...(solo ? { skip: false } : { idleMin: 60, skip: false, palEdit: false }) });
+export function newGame({ mode, player, uid, name, settings }) {
   const solo = mode === 'solo', pid = solo ? rid(8) : uid; // at a shared table the seat is the player, so nobody else can sit in it
   return {
     pid,
     game: {
-      v: solo ? 1 : 2, mode, createdAt: Date.now(), ...(solo ? { hostUid: 'local' } : { hostUid: uid }), phase: 'setup', setupStep: 0, bigPicture: '',
-      settings: { guide: 'guide', extendTwo: true, mood: 5, soloTurns: 3, legacyCap: 3, oracle: solo, ...(solo ? {} : { idleMin: 60 }) },
+      v: solo ? 1 : 2, mode, createdAt: Date.now(), ...(solo ? { hostUid: 'local' } : { hostUid: uid }), phase: solo ? 'setup' : 'lobby', setupStep: 0, bigPicture: '', ...(name ? { name } : {}),
+      settings: { ...defaults(solo), ...settings },
       players: { [pid]: { name: player.name, color: player.color || PLAYER_COLORS[0], ord: 1 } },
       members: solo ? { local: { pid } } : { [uid]: { role: 'player', via: 'host', at: Date.now() } },
       periods: { start: { ord: 0, bookend: 'start', title: '', desc: '', tone: 'light', at: Date.now() }, end: { ord: 10000, bookend: 'end', title: '', desc: '', tone: 'dark', at: Date.now() } },
@@ -281,7 +292,7 @@ const html2md = h => String(h || '').replace(/<br\s*\/?>/g, '\n').replace(/<\/?(
 const toneSay = c => `${c.tone === 'dark' ? 'Dark' : 'Light'}: ${c.why.replace(/\n+/g, ' ')}`;
 export function toMarkdown(g) {
   const t = x => (x === 'dark' ? '●' : '○'), o = [];
-  o.push(`# ${g.bigPicture || 'Untitled history'}`, '', `Players: ${seats(g).map(p => p.name).join(', ')}`, '', '○ Light, ● Dark', '');
+  o.push(`# ${nameOf(g) || 'Untitled history'}`, '', ...(g.name && g.bigPicture ? [`*${g.bigPicture}*`, ''] : []), `Players: ${seats(g).map(p => p.name).join(', ')}`, '', '○ Light, ● Dark', '');
   const pal = vals(g.palette);
   if (pal.length) o.push('## Palette', '', `**Yes:** ${pal.filter(p => p.side === 'yes').map(p => p.text).join(', ') || '-'}`, '', `**No:** ${pal.filter(p => p.side === 'no').map(p => p.text).join(', ') || '-'}`, '');
   o.push('## History', '');

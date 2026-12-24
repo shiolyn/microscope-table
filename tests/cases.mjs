@@ -24,6 +24,9 @@ const fresh = (uid, x = {}) => ({ v: 2, mode: 'table', hostUid: uid, invite: OLD
 const shared = (share, allow, session = { open: true, by: 'host', lastAt: ago(3) }) => { const s = base(session, { notes: { n1: { by: 'cem', type: 'text', t: 'a' }, h1: { by: 'host', type: 'pen' } } }); s.rooms.R.players = { ...s.rooms.R.players, kaan: { name: 'Kaan', ord: 4 }, cem: { name: 'Cem', ord: 2, ...(share && { share }), ...(allow && { allow }) } }; s.rooms.R.members = { ...people, kaan: { role: 'player', via: CODE } }; return s; }, note = by => ({ by, type: 'text', t: 'b' });
 const card = { ord: 7, title: 'new' }, ev = { ord: 7, period: 'p1', title: 'new' }, sc = { ord: 7, event: 'e1', question: 'new' }, hist = (by, x) => ({ by, at: STAMP, i: '[]', ...x }), det = by => ({ by, at: STAMP, p: '{}' }), was = { by: 'p1', at: ago(9000), i: '[]', old: true };
 
+const palette = (palEdit, phase) => { const s = base({ open: true, by: 'host', lastAt: ago(3) }, { phase }); s.rooms.R.settings = { idleMin: 60, palEdit }; return s; };
+const book = base({ open: false, by: 'host', lastAt: ago(3) }, { book: { b1: { t: 'a', by: 'cem' } }, members: { ...people, kaan: { role: 'player', via: CODE } } });
+const liked = { ...base({ open: true, by: 'host', lastAt: ago(3) }, { likes: { e1: { h: 1, s: 3 } } }), ratings: { R: { cem: { e1: { s: 3, h: true, r: 1 } } } } };
 // [description, state, who (null = signed out), 'read' | 'set' | 'update', path, value, allowed]
 export const cases = [
   // reading
@@ -111,6 +114,20 @@ export const cases = [
   ['player cannot lock a page in the name of another', closed, 'elif', 'set', 'locks/R/n', { uid: 'cem', at: STAMP }, false],
   ['a lock cannot be dated ahead', closed, 'elif', 'set', 'locks/R/n', { uid: 'elif', at: 99999999999999 }, false],
   ['holder closes the page', closed, 'cem', 'set', 'locks/R/i', null, true],
+  // room name, setup, Palette
+  ['host names the room', closed, 'host', 'set', 'rooms/R/name', 'Dragon Hall', true], ['an admin too', closed, 'elif', 'set', 'rooms/R/name', 'Dragon Hall', true], ['a player does not', open, 'cem', 'set', 'rooms/R/name', 'Mine', false], ['a room name is short', open, 'host', 'set', 'rooms/R/name', 'x'.repeat(61), false],
+  ['players set the game up together', open, 'cem', 'set', 'rooms/R/setup/pal/pass/cem', true, true], ['not without a session', closed, 'cem', 'set', 'rooms/R/setup/lens', 'cem', false],
+  ['the Palette can be closed for good', palette(false, 'play'), 'cem', 'set', 'rooms/R/palette/a', { text: 'a' }, false], ['but is open during setup', palette(false, 'setup'), 'cem', 'set', 'rooms/R/palette/a', { text: 'a' }, true], ['or when the host allows it', palette(true, 'play'), 'cem', 'set', 'rooms/R/palette/a', { text: 'a' }, true], ['older tables stay as they were', open, 'cem', 'set', 'rooms/R/palette/a', { text: 'a' }, true],
+  ['host opens the Palette', palette(false, 'play'), 'host', 'set', 'rooms/R/settings/palEdit', true, true], ['an admin cannot', palette(false, 'play'), 'elif', 'set', 'rooms/R/settings/palEdit', true, false],
+  // polls and breaks
+  ['players answer a poll', open, 'cem', 'set', 'rooms/R/poll/v/cem', 'more', true], ['watchers do not', open, 'wat', 'set', 'rooms/R/poll/v/wat', 'more', false], ['a break belongs to a session', closed, 'cem', 'set', 'rooms/R/rest/ready/cem', true, false],
+  // the notebook
+  ['a note for later, without a session', book, 'cem', 'set', 'rooms/R/book/n', { t: 'the bell', by: 'cem', at: STAMP }, true], ['not in the name of another', book, 'cem', 'set', 'rooms/R/book/n', { t: 'x', by: 'elif' }, false], ['its writer changes it', book, 'cem', 'set', 'rooms/R/book/b1/t', 'new', true], ['and deletes it', book, 'cem', 'set', 'rooms/R/book/b1', null, true],
+  ['others leave it alone', book, 'kaan', 'set', 'rooms/R/book/b1/t', 'new', false], ['and cannot delete it', book, 'kaan', 'set', 'rooms/R/book/b1', null, false], ['the host can', book, 'host', 'set', 'rooms/R/book/b1/t', 'new', true], ['an admin can', book, 'elif', 'set', 'rooms/R/book/b1', null, true], ['nobody takes over a note', book, 'host', 'set', 'rooms/R/book/b1/by', 'host', false], ['watchers only read', book, 'wat', 'set', 'rooms/R/book/w', { t: 'x', by: 'wat' }, false],
+  // hearts and stars
+  ['a heart comes with three stars', open, 'cem', 'update', '', { 'ratings/R/cem/e1': { s: 3, h: true, r: 1 }, 'rooms/R/likes/e1': { h: 1, s: 3 } }, true], ['stars alone', open, 'cem', 'update', '', { 'ratings/R/cem/e1': { s: 2, r: 1 }, 'rooms/R/likes/e1': { h: 0, s: 2 } }, true], ['they add up', liked, 'elif', 'update', '', { 'ratings/R/elif/e1': { s: 2, r: 1 }, 'rooms/R/likes/e1': { h: 1, s: 5 } }, true],
+  ['a wrong sum is refused', liked, 'elif', 'update', '', { 'ratings/R/elif/e1': { s: 2, r: 1 }, 'rooms/R/likes/e1': { h: 1, s: 9 } }, false], ['nobody rates twice', liked, 'cem', 'update', '', { 'ratings/R/cem/e1': { s: 1, r: 1 }, 'rooms/R/likes/e1': { h: 1, s: 4 } }, false], ['no sum without a rating', liked, 'elif', 'set', 'rooms/R/likes/e1', { h: 2, s: 6 }, false], ['four stars do not exist', open, 'cem', 'set', 'ratings/R/cem/e1', { s: 4 }, false], ['a heart is worth three', open, 'cem', 'set', 'ratings/R/cem/e1', { s: 1, h: true }, false],
+  ['nobody reads who gave what', liked, 'host', 'read', 'ratings/R/cem', , false], ['not even all at once', liked, 'host', 'read', 'ratings/R', , false], ['only their own', liked, 'cem', 'read', 'ratings/R/cem', , true], ['watchers do not rate', open, 'wat', 'set', 'ratings/R/wat/e1', { s: 1 }, false],
   // the host
   ['host removes and blocks a player', open, 'host', 'update', 'rooms/R', { 'members/cem': null, 'managers/cem': null, 'banned/cem': STAMP, 'players/cem/left': true }, true],
   ['host can do that without a session', closed, 'host', 'update', 'rooms/R', { 'members/cem': null, 'banned/cem': STAMP }, true],
@@ -138,6 +155,7 @@ export const cases = [
   ['player cannot delete the table', open, 'cem', 'set', 'rooms/R', null, false],
   ['nobody can overwrite an existing table', open, 'str', 'set', 'rooms/R', fresh('str'), false],
   ['anyone can make a new table', open, 'str', 'set', 'rooms/N', fresh('str'), true],
+  ['a copy brings its name, notes and hearts along', open, 'str', 'set', 'rooms/N', fresh('str', { name: 'Copy', phase: 'lobby', settings: { idleMin: 60, skip: false, palEdit: false }, book: { b: { t: 'x', by: 'p1' } }, likes: { e1: { h: 1, s: 3 } } }), true],
   ['but not in the name of another', open, 'str', 'set', 'rooms/N', fresh('cem'), false],
   // votes
   ['a vote is hidden from the others', open, 'host', 'read', 'ballots/R/P/cem', , false],

@@ -1,5 +1,5 @@
 // State container with two back ends: this browser (solo) or Firebase Realtime Database (shared table).
-import { rid, vals, roomCode, sessionLive, touchesPlay, mayTouchNote } from './model.js';
+import { rid, vals, nameOf, roomCode, sessionLive, touchesPlay, mayTouchNote } from './model.js';
 import { signIn, useCode, renewCode } from './identity.js';
 import { getPath, tidy, applyPatch } from './tree.js';
 import { diff, merge, quiet, overflow, lostMedia, restore } from './history.js';
@@ -235,8 +235,8 @@ export class CloudStore extends Base {
     }).catch(() => { this.arrived = 2; this.remember(); });
   }
   remember() {
-    const t = this.game.bigPicture || '', role = this.pid ? 'player' : 'watcher', k = t + role; if (this.kept === k) return; this.kept = k;
-    this.f.D.update(this.path(`users/${this.uid}/rooms/${this.id}`), { title: t, role, host: this.isHost, at: NOW }).catch(() => {});
+    const t = nameOf(this.game), pic = (this.game.name && this.game.bigPicture) || null, role = this.pid ? 'player' : 'watcher', k = t + '|' + pic + role; if (this.kept === k) return; this.kept = k;
+    this.f.D.update(this.path(`users/${this.uid}/rooms/${this.id}`), { title: t, pic, role, host: this.isHost, at: NOW }).catch(() => {});
   }
   /** The change and its line in the list are saved together, or not at all. */
   async write(patch, e) {

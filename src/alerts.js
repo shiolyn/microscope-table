@@ -4,7 +4,9 @@ import { ls } from './store.js';
 
 /** What this player has to do now, as { k, id }. `id` changes with every new thing. null while the others are busy. */
 export function waiting(g, pid) {
-  if (!pid || M.isSolo(g) || g.phase !== 'play') return null;
+  if (!pid || M.isSolo(g)) return null;
+  if (g.phase === 'setup' && g.setupStep === 2) return M.paletteTurn(g) === pid ? { k: 'palette', id: 'pal' + Object.keys(g.palette || {}).length + Object.keys(g.setup?.pass || {}).length } : null;
+  if (g.phase !== 'play') return null;
   const sc = M.activeScene(g), p = g.push;
   if (sc) {
     if (p && sc.status === 'playing' && !p.votes) {

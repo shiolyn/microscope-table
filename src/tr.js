@@ -107,7 +107,7 @@ New solo history :: Yeni solo tarih
 New shared table :: Yeni ortak masa
 This is what the others see. :: Diğerleri bunu görür.
 Start :: Başlat
-table.jsx:Start :: Başlangıç
+setup.jsx:Start :: Başlangıç
 loc:start :: başlangıç
 loc:end :: son
 Open the table :: Masayı aç
@@ -282,14 +282,66 @@ End :: Son
 Next: Palette :: İleri: Palette
 Put something in Yes when others would not expect it. Put something in No when they would, and you do not want it. {0} :: Başkalarının beklemeyeceği bir şeyi Evet'e yaz. Bekleyecekleri ama senin istemediğin bir şeyi Hayır'a yaz. {0}
 Use it to set your own limits. :: Kendi sınırlarını çizmek için kullan.
-Go around one item at a time and talk it over. This is the last thing you decide as a group. :: Sırayla birer madde ekleyip konuşun. Grup olarak vereceğiniz son karar bu.
-You are one ahead. Wait until the others added something or passed. :: Bir madde öndesin. Diğerleri bir şey ekleyene ya da pas geçene kadar bekle.
-{0}. When somebody has nothing to add, the Palette is done. :: {0}. Birinin ekleyecek şeyi kalmayınca Palette tamamdır.
+Talk it over: everybody should be happy with the list. This is the last thing you decide as a group. :: Birlikte konuşun, liste herkesin içine sinsin. Grup olarak verdiğiniz son karar bu.
+# Oda, lobi ve birlikte kurulum
+named the room {0} :: odaya isim verdi: {0}
+Name of the history :: Tarihin adı
+Room name :: Oda adı
+You can change it later. :: Sonradan değiştirebilirsin.
+Shown at the top left and in your list. :: Sol üstte ve listende görünür.
+Friday at the old inn :: Eski handa cuma akşamı
+Advanced settings :: Gelişmiş ayarlar
+Everything is ready to play as it is. You find the same list in Settings later. :: Hiçbirine dokunmadan da oynayabilirsin. Aynı liste sonra Ayarlar'da da var.
+For example when somebody adds a card out of turn, or something the Palette bans. :: Örneğin biri sırası değilken kart eklerse ya da Palette'te yasak olan bir şey yazarsa.
+For when nothing comes to mind. The book plays without it. :: Akla bir şey gelmediğinde işe yarar. Kitapta yoktur.
+Otherwise the second player hardly gets a turn. :: Yoksa ikinci oyuncuya çok az sıra gelir.
+The Palette can change during play :: Palette oyun sırasında değişebilir
+The book closes it after the setup. :: Kitaba göre kurulumdan sonra değişmez.
+The host decides. :: Buna host karar verir.
+The book wants everybody to add something, however small. :: Kitap, küçük de olsa herkesin bir şey eklemesini ister.
+A session ends by itself after {0} quiet minutes :: Oturum {0} dakika sessizlikten sonra kendiliğinden biter
+Lobby :: Lobi
+Host :: Host
+Here :: Burada
+Free seat :: Boş yer
+Best with three or four :: En iyisi 3-4 kişi
+Five at most :: En fazla 5 kişi
+Set up the game :: Oyunu kur
+Set up the game alone? :: Oyunu tek başına mı kuracaksın?
+Nobody else has taken a seat yet. The big picture and the Palette are decided together, so it is worth waiting for the others. :: Henüz başka kimse oturmadı. Büyük resme ve Palette'e birlikte karar verilir, bu yüzden diğerlerini beklemeye değer.
+setup.jsx:Wait for them :: Onları bekle
+Best when everybody is here. You decide the rest together. :: En iyisi herkes gelince başlamak. Gerisine birlikte karar vereceksiniz.
+Take a seat to play along. :: Oynamak için bir yere otur.
+The setup begins with the next session. :: Kurulum bir sonraki oturumda başlar.
+{0} starts the setup when everybody is here{1} :: Herkes gelince {0} kurulumu başlatacak{1}
+{0} goes on when everybody is ready{1} :: Herkes hazır olunca {0} devam edecek{1}
+Write it yourself :: Kendim yazacağım
+Another idea :: Başka bir fikir
+Use this sentence :: Bu cümleyi kullan
+Find it with questions :: Sorularla bul
+I agree :: Tamam
+You agreed :: Tamam dedin
+Close the Palette already? :: Palette şimdiden kapansın mı?
+{0} may still have something to add. :: Hâlâ ekleyecek bir şeyi olabilir: {0}.
+Close it :: Kapat
+Go on :: Devam et
+passed :: pas geçti
+Your turn: add one thing, or pass. :: Sıra sende: bir şey ekle ya da pas geç.
+Pass, I have nothing to add :: Pas, ekleyecek bir şeyim yok
+is thinking{0} :: düşünüyor{0}
+is not here right now. :: şu an burada değil.
+Everybody has passed. :: Herkes pas geçti.
+Go on without them :: Onsuz devam et
+I have one more idea :: Bir fikrim daha var
+It goes around until everybody has passed. :: Herkes pas geçene kadar sıra döner.
+Let the die decide :: Zar karar versin
+Your turn at the Palette. Add one thing, or pass. :: Palette'te sıra sende. Bir şey ekle ya da pas geç.
+changing the Palette during play :: Palette'in oyun sırasında değişmesi
 Palette is done :: Palette tamam
 Add one Period or Event, or start right away. :: Bir Period ya da Event ekle, istersen hemen başla.
 Group decisions are over. Everyone adds one Period or one Event, in any order, without help from the others. :: Grup kararları bitti. Herkes istediği sırayla, başkalarından yardım almadan bir Period ya da Event ekler.
 First Lens :: İlk Lens
-If someone is teaching the game, they go first. :: Oyunu öğreten biri varsa o başlar.
+The first Lens chooses the first Focus. If someone is teaching the game, they go first. :: İlk Focus'u ilk Lens seçer. Oyunu öğreten biri varsa ilk o olur.
 Start playing :: Oynamaya başla
 
 # Şimdi ne oluyor
@@ -555,7 +607,6 @@ Legacies you can keep: {0} :: Saklayabileceğin Legacy sayısı: {0}
 Show the Oracle (dice and ideas) at this table :: Bu masada Oracle'ı göster (zar ve fikirler)
 Longer rounds when only two people play :: Yalnızca iki kişi oynarken daha uzun turlar
 Turns can be skipped :: Sıralar atlanabilir
-(the host decides) :: (buna host karar verir)
 Players :: Oyuncular
 table.jsx:you :: sen
 table.jsx:admin :: admin

@@ -23,7 +23,7 @@ const drop = async id => { await disk.del('backups', id); await disk.del('bgames
 export async function snapshot(store, why = 'auto') {
   const g = store.game; if (!g || store.stale || store.gone || store.status !== 'ready' || empty(g)) return null;
   const gid = store.id, fp = print(g), l = await list(gid), last = l[0]; if (last?.fp === fp) { if (why === 'hand' && last.why !== 'hand') { last.why = 'hand'; await disk.set('backups', last.id, last); } return why === 'hand' ? last : null; }
-  const at = Date.now(), b = { id: `${gid}/${String(at).padStart(15, '0')}`, gid, kind: store.kind, at, why, fp, me: store.pid, by: store.me?.name || null, title: g.bigPicture || '', n: { periods: M.vals(g.periods).length, events: M.vals(g.events).length, scenes: M.vals(g.scenes).length, pages: M.vals(g.codex).length } };
+  const at = Date.now(), b = { id: `${gid}/${String(at).padStart(15, '0')}`, gid, kind: store.kind, at, why, fp, me: store.pid, by: store.me?.name || null, title: g.name || g.bigPicture || '', n: { periods: M.vals(g.periods).length, events: M.vals(g.events).length, scenes: M.vals(g.scenes).length, pages: M.vals(g.codex).length } };
   await disk.set('bgames', b.id, strip(g)); await disk.set('backups', b.id, b); // apart, so the list can be read without reading every history
   try { navigator.storage?.persist?.(); } catch { /* the browser decides */ }
   const all = [b, ...l], ok = keep(all); for (const x of all) if (!ok.has(x.id)) await drop(x.id);

@@ -1,6 +1,6 @@
 import { createContext } from 'preact';
 import { useContext, useEffect, useLayoutEffect, useRef, useState, useReducer } from 'preact/hooks';
-import { ls } from './store.js';
+import { ls, siteUrl } from './store.js';
 import { Dices, Moon, Sun, X, UserRound, MapPin, Gem, Flag, ScrollText, ChevronDown } from 'lucide-preact';
 import * as M from './model.js';
 import { lang } from './i18n.js';
@@ -178,3 +178,7 @@ export function useDrag(key) {
   };
   return { ref, style: p && !off ? { left: p.x, top: p.y, right: 'auto', bottom: 'auto' } : null, down, reset: () => { set(null); ls.set('pos:' + key, null); } };
 }
+/** The line with a star at its end, as next to the big picture. */
+export const Orn = ({ r, v }) => <i class={'orn' + (r ? ' r' : '') + (v ? ' v' : '')} aria-hidden="true" />;
+export const copy = async t => { try { await navigator.clipboard.writeText(t); toast('Copied.'); } catch { toast('Select the text and copy it by hand.'); } };
+export const inviteUrl = code => siteUrl() + '#/t/' + code;
