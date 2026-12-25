@@ -47,6 +47,13 @@ export async function openGame(f, { shared, as, name }) {
   await disk.set('games', id, { id, updatedAt: Date.now(), game: s }); return '/g/' + id;
 }
 
+/** A new game out of one or two Periods of the open one. */
+export async function openSpawn(store, spec, { shared, name }) {
+  const g = store.game, f = M.spawnGame(g, spec), same = shared === !M.isSolo(g), media = {};
+  for (const e of M.vals(f.game.codex)) for (const m of M.vals(e.media)) if (m.type === 'image') { const d = await store.getMedia(m.id).catch(() => null); if (d) media[m.id] = d; }
+  return openGame({ ...f, game: { ...f.game, phase: shared ? 'lobby' : 'setup', settings: same ? g.settings : M.defaults(!shared) }, log: [], media }, { shared, as: f.me, name });
+}
+
 // ----- transfer file -----
 const b64 = u => { let s = ''; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode(...u.subarray(i, i + 32768)); return btoa(s); }, un64 = t => Uint8Array.from(atob(t), c => c.charCodeAt(0));
 const keyOf = async (pw, salt) => crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: 600000 }, await crypto.subtle.importKey('raw', new TextEncoder().encode(pw.normalize('NFC')), 'PBKDF2', false, ['deriveKey']), { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);

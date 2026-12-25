@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { ArrowLeft, ArrowRight, BookOpen, Dices, Link2, Pencil, Plus, Trash2, Clapperboard, X, ArrowUp, ArrowDown, Info, Maximize2, Minimize2 } from 'lucide-preact';
+import { SpawnLink } from './spawn.jsx';
 import { Box } from './motion.jsx';
 import * as M from './model.js';
 import { loc } from './i18n.js';
@@ -245,6 +246,7 @@ export function Inspector({ id }) {
       {c.text && <><h4>What happens</h4><p class="pre"><Linked t={c.text} /></p></>}
       {c.type === 'scene' && <><h4>Answer</h4><p class="pre">{c.answer ? <Linked t={c.answer} /> : (M.isLiveScene(c) ? 'Being played now.' : 'The table let this one go unanswered.')}</p></>}
       <Why c={c} />{c.link && <><h4>Link to the Focus</h4><p>{c.link}</p></>}
+      {c.type === 'period' && g.phase === 'play' && <SpawnLink id={id} />}
       {ents.length > 0 && <><h4>In the codex</h4><Chips items={ents.map(e => ({ id: e.id, label: e.name, onClick: () => openEntry(ui, e.id) }))} /></>}
       {kids.length > 0 && <><h4>{c.type === 'period' ? 'Events' : 'Scenes'}</h4><ul class="kids">{kids.map(k => <li key={k.id}><button onClick={() => ui.set({ sel: k.id, level: ui.s.level === 'eras' ? 'chronicle' : ui.s.level, focusOn: { id: k.id, n: Date.now() } })}><Tone t={k.tone} />{k.title || k.question}</button></li>)}</ul></>}
       <RateRow c={c} /><p class="meta">{c.by && g.players?.[c.by] ? <>Added by <Who p={g.players[c.by]} /></> : 'Made together during setup'}{c.focus && g.focuses?.[c.focus] ? <> under the Focus "{g.focuses[c.focus].text}"</> : null}{c.legacy && g.legacies?.[c.legacy] ? <> for the Legacy "{g.legacies[c.legacy].text}"</> : null}</p>

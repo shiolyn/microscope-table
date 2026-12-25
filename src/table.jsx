@@ -10,6 +10,7 @@ import { Canvas } from './canvas.jsx';
 import { Timeline } from './timeline.jsx';
 import { Codex } from './codex.jsx';
 import { Export } from './files.jsx';
+import { Spawn } from './spawn.jsx';
 import { Changes, HistoryPanel } from './changes.jsx';
 import { waiting, prefs, setPrefs, inFront, chime, wakeSound, notify, unnotify, askDesk, deskState } from './alerts.js';
 import { Backups } from './backups.jsx';
@@ -278,7 +279,7 @@ export function Table({ theme, flip }) {
     {dock}
     <div class="bottom" ref={bottom}>{S.view === 'canvas' && !stage && !shut && <Tools />}<div class="bmid"><AwayTurn /><SceneStep /><TurnAlert /><DropOffer /><AsidePill /><Now /><TurnBar /></div></div>
     {S.dlg === 'turns' && <Turns />}{S.chat && <Chat />}{S.oracle && <Oracle />}
-    <TableTalk />{S.dlg === 'session' && <SessionDlg />}{S.dlg === 'share' && <Share />}{S.dlg === 'export' && <Export />}{S.dlg === 'search' && <SearchDlg />}{S.dlg === 'backups' && <Backups store={store} onClose={() => ui.set({ dlg: null })} />}{S.dlg === 'changes' && <Changes />}{S.dlg === 'rules' && <Rules />}{S.dlg === 'settings' && <SettingsDlg />}{S.dlg === 'join' && !store.pid && <Join />}
+    <TableTalk />{S.dlg === 'session' && <SessionDlg />}{S.dlg === 'share' && <Share />}{S.dlg === 'export' && <Export />}{S.dlg === 'spawn' && <Spawn key={S.spawn} />}{S.dlg === 'search' && <SearchDlg />}{S.dlg === 'backups' && <Backups store={store} onClose={() => ui.set({ dlg: null })} />}{S.dlg === 'changes' && <Changes />}{S.dlg === 'rules' && <Rules />}{S.dlg === 'settings' && <SettingsDlg />}{S.dlg === 'join' && !store.pid && <Join />}
     {store.stale ? store.waited && <Box kind="drop" class="panel offline" role="status"><WifiOff />Offline. This is the table as this device last saw it, {new Date(store.savedAt).toLocaleString(locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}. You can read, not change.</Box> : store.kind === 'cloud' && !store.connected && <Box kind="drop" class="panel offline" role="status"><WifiOff />Connection lost. Your changes are sent when it returns.</Box>}
     {S.viewer != null && g.codex?.[S.entry] && <Viewer e={{ ...g.codex[S.entry], id: S.entry }} />}
     <PrintDoc /><HoverCard />

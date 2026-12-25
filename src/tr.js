@@ -1522,5 +1522,34 @@ Does ___ keep the secret, even though it would save ___? :: ___, açıklasa ___ 
 Who really gave the order to ___? :: ___ emrini gerçekte kim verdi?
 What does ___ find that nobody was meant to see? :: ___, kimsenin görmemesi gereken neyi buluyor?
 Why does nobody stop ___? :: ___ yaparken neden kimse durdurmuyor?
+
+# Bir Period'dan yeni oyun
+New game from this Period :: Bu Period'dan yeni oyun aç
+The new history grows out of {0} :: Yeni tarih şuradan doğuyor: {0}
+Period {0}, {1} :: Period {0}, {1}
+What becomes the new history :: Yeni tarih neyden oluşsun
+Only this Period :: Yalnızca bu Period
+With its neighbour :: Yanındakiyle birlikte
+Take the next one instead :: Öncekini değil, sonrakini al
+Take the one before instead :: Sonrakini değil, öncekini al
+First Period of the new game :: Yeni oyunun ilk Period'u
+Last Period of the new game :: Yeni oyunun son Period'u
+How did this age begin? :: Bu çağ nasıl başladı?
+How did this age end? :: Bu çağ nasıl bitti?
+Make it Light :: Light yap
+Make it Dark :: Dark yap
+Put it in the first Period :: İlk Period'a koy
+Put it in the last Period :: Son Period'a koy
+Leave it out :: Yeni oyuna alma
+No Events here :: Burada Event yok
+Leave out of the new game: :: Yeni oyuna gelmesin:
+Nothing :: Hiçbiri
+Bring the Palette :: Palette'i de getir
+Bring the Worldbuilding pages these cards name{0} :: Bu kartlarda adı geçen Worldbuilding sayfalarını getir{0}
+The old game does not change. :: Eski oyun hiç değişmez.
+Your friends join with the new invitation. You go through the setup together, and everything here can still change there. :: Arkadaşların yeni davetle katılır. Kurulumu birlikte yaparsınız, buradaki her şey orada da değişebilir.
+The setup comes next, and everything here can still change there. :: Sırada kurulum var, buradaki her şey orada da değişebilir.
+Open the new game :: Yeni oyunu aç
+This game grew out of "{0}". :: Bu oyun "{0}" oyunundan doğdu.
 `;
 export default Object.fromEntries(LINES.split('\n').filter(l => l.includes(' :: ')).map(l => l.split(' :: ')));

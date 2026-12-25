@@ -160,6 +160,7 @@ export const cases = [
   ['nobody can overwrite an existing table', open, 'str', 'set', 'rooms/R', fresh('str'), false],
   ['anyone can make a new table', open, 'str', 'set', 'rooms/N', fresh('str'), true],
   ['a copy brings its name, notes and hearts along', open, 'str', 'set', 'rooms/N', fresh('str', { name: 'Copy', phase: 'lobby', settings: { idleMin: 60, skip: false, palEdit: false }, book: { b: { t: 'x', by: 'p1' } }, likes: { e1: { h: 1, s: 3 } } }), true],
+  ['a new game out of a Period starts with its cards, pages and people who left', open, 'str', 'set', 'rooms/N', fresh('str', { name: 'War', phase: 'lobby', setupStep: 0, bigPicture: 'War', settings: { idleMin: 60, skip: false, palEdit: false }, players: { str: { name: 'N', ord: 1 }, old1: { name: 'Cem', ord: 2, left: true } }, palette: { y: { side: 'yes', text: 'magic', pid: 'old1', at: 1 } }, periods: { start: { ord: 0, bookend: 'start', title: '', tone: 'light', at: 1 }, end: { ord: 10000, bookend: 'end', title: '', tone: 'dark', at: 1 } }, events: { e1: { period: 'start', ord: 1, title: 'E', by: 'old1', at: 1 } }, scenes: { s1: { event: 'e1', ord: 1, question: 'Q', status: 'done', maker: 'old1', at: 1 } }, codex: { v: { name: 'V', cat: 'characters', by: 'old1', at: 1 } }, book: { b: { t: 'x', by: 'str', at: 1 } } }), true],
   ['but not in the name of another', open, 'str', 'set', 'rooms/N', fresh('cem'), false],
   // votes
   ['a vote is hidden from the others', open, 'host', 'read', 'ballots/R/P/cem', , false],

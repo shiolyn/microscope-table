@@ -297,6 +297,34 @@ export const TRAITS = raw({
 });
 export const CAT_ONE = { characters: 'Character', artifacts: 'Artifact', locations: 'Location', factions: 'Faction', lore: 'Lore' };
 
+// ---------- a new game out of an old one (page 70 of the book) ----------
+/** The cards that go along: the Events in their new places, with their finished Scenes. */
+export const spawnCards = (g, ends) => ['start', 'end'].flatMap(k => ends[k].events).flatMap(id => (g.events?.[id] ? [{ ...g.events[id], id, type: 'event' }, ...scenesOf(g, id).filter(s => !isLiveScene(s) && s.status !== 'judge').map(s => ({ ...s, type: 'scene' }))] : []));
+/** The worldbuilding pages these cards and Periods speak of. */
+export const spawnPages = (g, ends, from) => { const cs = [...from.map(id => ({ ...g.periods[id], id, type: 'period' })), ends.start, ends.end, ...spawnCards(g, ends)]; return vals(g.codex).filter(e => cs.some(c => entryOnCard(e, c))); };
+/** One Period cut in two, or two neighbours as the new start and end. `ends` holds both new Periods with the Events that go there, `from` the old Periods.
+ *  The old game is only read. Everybody but the one who opens it leaves their seat: new players sit down on their own. */
+export function spawnGame(g, { ends, from, palette = true, pages = true, me, name, book }) {
+  const now = Date.now(), who = me || rid(8), cards = spawnCards(g, ends), codex = pages ? spawnPages(g, ends, from) : [], here = new Set(codex.map(e => e.id)), pick = (o, ok) => Object.fromEntries(Object.entries(o || {}).filter(([k, v]) => ok(k, v)));
+  const bare = ({ id, type, focus, legacy, link, round, links, ...c }) => ({ ...c, ...(links && { links: pick(links, k => here.has(k)) }) }), all = f => Object.fromEntries(cards.filter(c => c.type === f).map(c => [c.id, bare(c)]));
+  const side = Object.fromEntries(['start', 'end'].flatMap(k => ends[k].events.map(id => [id, k]))), events = all('event'), scenes = all('scene'), first = g.periods[from[0]];
+  for (const k in events) events[k].period = side[k];
+  for (const k in scenes) if (scenes[k].chars) scenes[k].chars = Object.fromEntries(Object.entries(scenes[k].chars).map(([i, c]) => [i, c.codex && !here.has(c.codex) ? { ...c, codex: null } : c]));
+  const bookend = (k, ord) => { const { title = '', desc = '', tone, why, by } = ends[k]; return { ord, bookend: k, title, desc, tone, at: now, ...(why && { why }), ...(by && { by }) }; };
+  const cats = new Set(codex.map(e => e.cat)), groups = Object.fromEntries(Object.entries(g.groups || {}).filter(([c]) => cats.has(c)).map(([c, l]) => [c, pick(l, (_, x) => codex.some(e => e.cat === c && e.group === x.name))]).filter(([, l]) => has(l)));
+  const game = {
+    createdAt: now, setupStep: 0, bigPicture: from.length === 1 ? first.title || '' : '', name: String(name || first.title || nameOf(g)).slice(0, 60),
+    periods: { start: bookend('start', 0), end: bookend('end', 10000) }, events, scenes,
+    ...(palette && has(g.palette) && { palette: g.palette }), ...(codex.length && { codex: Object.fromEntries(codex.map(({ id, ...e }) => [id, { ...e, ...(e.with && { with: pick(e.with, k => here.has(k)) }) }])), ...(has(groups) && { groups }), groupsSet: pick(g.groupsSet, k => cats.has(k)) }),
+    ...(book && { book: { [rid()]: { t: book.slice(0, 4000), by: who, at: now } } }),
+  };
+  const text = JSON.stringify(game), players = pick(g.players, k => k === who || text.includes(`"${k}"`)); for (const k in players) players[k] = { ...players[k], left: k !== who };
+  if (!players[who]) players[who] = { name: '', color: PLAYER_COLORS[0], ord: 1 };
+  // the hidden accounts of a shared table stay there: in the copy everybody gets a plain id
+  let out = JSON.stringify({ game: { ...game, players }, me: who }); for (const k of Object.keys(players)) if (k.length > 15) out = out.replaceAll(JSON.stringify(k), JSON.stringify(rid(8)));
+  return JSON.parse(out);
+}
+
 // ---------- export ----------
 const html2md = h => String(h || '').replace(/<br\s*\/?>/g, '\n').replace(/<\/?(b|strong)>/g, '**').replace(/<\/?(i|em)>/g, '*').replace(/<h2>/g, '\n\n##### ').replace(/<h3>/g, '\n\n###### ').replace(/<li>/g, '\n- ').replace(/<blockquote>/g, '\n\n> ').replace(/<hr>/g, '\n\n---\n\n').replace(/<a href="(https?:[^"]*)">(.*?)<\/a>/g, '[$2]($1)').replace(/<\/(p|h2|h3|ul|ol|blockquote)>/g, '\n\n').replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\n{3,}/g, '\n\n').trim();
 const toneSay = c => `${c.tone === 'dark' ? 'Dark' : 'Light'}: ${c.why.replace(/\n+/g, ' ')}`;
