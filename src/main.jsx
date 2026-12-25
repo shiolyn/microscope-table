@@ -1,6 +1,6 @@
 import { render, options } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { Microscope, Plus, Users, User, FolderOpen, Trash2, LogIn, KeyRound, Copy, Eye, PackageOpen, Archive } from 'lucide-preact';
+import { Microscope, Plus, Users, User, FolderOpen, Trash2, LogIn, KeyRound, Copy, Eye, PackageOpen, Archive, MonitorDown } from 'lucide-preact';
 import * as M from './model.js';
 import { ls, disk, localGames, dropUnder, LocalStore, CloudStore, firebaseReady, firebase, createRoom, acceptInvite, watchRooms, forgetRoom, explain } from './store.js';
 import { lang, LANGS, setLang } from './i18n.js';
@@ -22,6 +22,14 @@ const PX = new Set(['left', 'top', 'right', 'bottom', 'width', 'height', 'fontSi
 options.vnode = v => { const st = typeof v.type === 'string' && v.props?.style; if (st && typeof st === 'object') { let o = null; for (const k in st) if (PX.has(k) && typeof st[k] === 'number') (o ||= { ...st })[k] = st[k] + 'px'; if (o) v.props.style = o; } prevVnode?.(v); };
 
 const route = () => { const m = location.hash.match(/^#\/(g|t|r)\/([\w-]+)/); return m ? { k: m[1], id: m[2] } : { k: 'home' }; };
+// The browser offers to install the site as an app. It asks once, early, so the offer is kept until somebody wants it.
+let offer = null; const offerSubs = new Set(), setOffer = e => { offer = e; offerSubs.forEach(f => f()); };
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); setOffer(e); }); addEventListener('appinstalled', () => setOffer(null));
+if (matchMedia('(display-mode: standalone)').matches) navigator.storage?.persist?.().catch(() => {}); // an installed app keeps its games when the disk gets full
+function Install() {
+  const f = useForce(); useEffect(() => { offerSubs.add(f); return () => offerSubs.delete(f); }, []); if (!offer) return null;
+  return <section class="ident install"><h2>Install as an app</h2><p class="hint">It gets its own icon and its own window. The games stay the same ones, and it is always up to date.</p><button class="btn" onClick={async () => { const e = offer; setOffer(null); e.prompt(); await e.userChoice.catch(() => {}); }}><MonitorDown />Install</button></section>;
+}
 let pending = null; // a freshly made game waiting for its table to open
 
 function Home({ theme, flip }) {
@@ -39,6 +47,7 @@ function Home({ theme, flip }) {
     {rooms.length > 0 && <section><h2>Shared tables</h2><ul class="games">{rooms.map(r => <li class="panel" key={r.id}><a href={'#/r/' + r.id}><b class="serif">{r.title || 'A new history'}</b>{r.pic && <small class="pict">{r.pic}</small>}<small>{r.host ? 'You are the host' : r.role === 'watcher' ? 'Watching' : 'Playing'}, last opened {when(r.at)}</small></a><button class="icon ghost" aria-label="Take off this list" title="Take off this list" onClick={async () => { if (await ask({ title: 'Take this table off your list?', lines: ['You keep your seat. To open the table again you need its current invite link.'], yes: 'Take it off' })) { forgetRoom(r.id).catch(e => toast(explain(e))); } }}><Trash2 /></button></li>)}</ul></section>}
     <section><h2>Solo histories</h2>{games?.length ? <ul class="games">{games.map(x => <li class="panel" key={x.id}><a href={'#/g/' + x.id}><b class="serif">{M.nameOf(x.game) || 'Untitled history'}</b>{x.game.name && x.game.bigPicture && <small class="pict">{x.game.bigPicture}</small>}{strip(x.game)}<small>{M.vals(x.game.periods).length} Periods, {M.vals(x.game.events).length} Events, {M.vals(x.game.scenes).length} Scenes. Last played {when(x.updatedAt)}</small></a><button class="icon ghost danger" aria-label="Delete this history" onClick={() => del(x)}><Trash2 /></button></li>)}</ul> : games && <p class="hint">None yet. Start one above, or open a file you exported earlier.</p>}<div class="row"><button class="btn" onClick={() => inp.current.click()}><FolderOpen />Open a file</button><button class="btn" onClick={() => setDlg('backups')}><Archive />Backups</button></div><input ref={inp} hidden type="file" accept=".json,application/json" onChange={e => { const f = e.currentTarget.files[0]; f && open(f); e.currentTarget.value = ''; }} /></section>
     <LessonHome />
+    <Install />
     {ready && <Identity />}
     <section class="ident"><h2>Move to another computer</h2><p class="hint">The transfer file takes everything on this device with you, your seats and host rights included. On the other computer choose Open a file.</p><button class="btn" onClick={() => setDlg('move')}><PackageOpen />Make a transfer file</button></section>
     <footer class="meta">Microscope is by Ben Robbins, Lame Mage Productions. This is a home-made table, not an official product.</footer>

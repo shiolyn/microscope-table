@@ -1681,5 +1681,10 @@ The notebook, the latest changes, the search, the export, the rules booklet, the
 Behind this button: the notebook, the latest changes, the search, the export, the rules booklet and your settings. The tutorial and this tour are in the rules booklet. :: Bu düğmenin arkasında: defter, son değişiklikler, arama, dışa aktarma, kural kitapçığı ve ayarların. Tutorial'ı ve bu turu kural kitapçığında yeniden açabilirsin.
 A look around the site :: Site turu
 End the tour :: Turu bitir
+
+# Uygulama olarak yükleme
+Install as an app :: Uygulama olarak yükle
+It gets its own icon and its own window. The games stay the same ones, and it is always up to date. :: Kendi simgesi ve kendi penceresi olur. Oyunların aynı kalır, sürümü de hep günceldir.
+Install :: Yükle
 `;
 export default Object.fromEntries(LINES.split('\n').filter(l => l.includes(' :: ')).map(l => l.split(' :: ')));
