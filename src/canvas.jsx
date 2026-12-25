@@ -7,6 +7,7 @@ import { ls } from './store.js';
 import { openForm } from './forms.jsx';
 import { Lasers } from './laser.jsx';
 import { Box, calm, EASE } from './motion.jsx';
+import { Loved } from './together.jsx';
 
 // ---------- text measuring so that fixed-height cards never cut words by surprise ----------
 let mctx; const mcache = new Map();
@@ -61,20 +62,20 @@ export const liveSty = l => (l ? { '--live': l.color } : {});
 export function PeriodCard({ c, n, pk, live, sel, mark = '', onSelect, onOpen, style }) {
   return <article class={`card period ${c.tone || 'light'}${mark}${sel ? ' sel' : ''}${liveCls(live)}`} style={{ ...style, ...liveSty(live) }} data-card={c.id} title={live?.label}>
     <button class="card-hit" onClick={onSelect} onDblClick={onOpen} aria-label={`Period ${n}: ${c.title || 'not named yet'}`} />
-    <LiveTag l={live} /><Picks l={pk} /><div class="pin"><span class="crest"><Lune t={c.tone} /><span class="k" lang="en">Period {n}</span></span><h3>{c.title || 'Not named yet'}</h3><p>{c.desc}</p>{c.bookend && <span class="be" lang={lang}>{loc(c.bookend)}</span>}</div>
+    <LiveTag l={live} /><Picks l={pk} /><Loved c={c} /><div class="pin"><span class="crest"><Lune t={c.tone} /><span class="k" lang="en">Period {n}</span></span><h3>{c.title || 'Not named yet'}</h3><p>{c.desc}</p>{c.bookend && <span class="be" lang={lang}>{loc(c.bookend)}</span>}</div>
   </article>;
 }
 export function EventCard({ c, pk, live, sel, mark = '', onSelect, style, desc }) {
   return <article class={`card event ${c.tone || 'light'}${mark}${sel ? ' sel' : ''}${liveCls(live)}`} style={{ ...style, ...liveSty(live) }} data-card={c.id} title={live?.label}>
     <button class="card-hit" onClick={onSelect} aria-label={`Event: ${c.title}`} />
-    <LiveTag l={live} /><Picks l={pk} /><span class="k" lang="en"><Tone t={c.tone} />Event</span><h3>{c.title}</h3>{desc && c.desc && <p>{c.desc}</p>}
+    <LiveTag l={live} /><Picks l={pk} /><Loved c={c} /><span class="k" lang="en"><Tone t={c.tone} />Event</span><h3>{c.title}</h3>{desc && c.desc && <p>{c.desc}</p>}
   </article>;
 }
 export function SceneCard({ c, pk, live, sel, mark = '', onSelect, onOpen, style }) {
   const open = M.isLiveScene(c), tone = c.tone || 'open';
   return <article class={`card scene ${tone}${mark}${sel ? ' sel' : ''}${liveCls(live)}`} style={{ ...style, ...liveSty(live) }} data-card={c.id} title={live?.label}>
     <button class="card-hit" onClick={onSelect} onDblClick={onOpen} aria-label={`Scene: ${c.question}`} />
-    <LiveTag l={live} /><Picks l={pk} /><span class="k"><Tone t={c.tone} />Scene{c.kind === 'dictated' ? ', dictated' : ''}</span><h3>{c.question}</h3>
+    <LiveTag l={live} /><Picks l={pk} /><Loved c={c} /><span class="k"><Tone t={c.tone} />Scene{c.kind === 'dictated' ? ', dictated' : ''}</span><h3>{c.question}</h3>
     {(c.answer || open || c.status === 'moot') && <p class="ans">{c.answer ? <><b>Answer</b> {c.answer}</> : open ? 'Being played now' : 'Left unanswered'}</p>}
   </article>;
 }
@@ -99,7 +100,7 @@ export function Canvas() {
   const restT = useRef(0), stir = () => { const w = world.current; if (!w) return; if (!restT.current) w.classList.add('moving'); clearTimeout(restT.current); restT.current = setTimeout(() => { restT.current = 0; const c = cam.current; c.x = Math.round(c.x); c.y = Math.round(c.y); world.current?.classList.remove('moving'); paint(); }, 160); };
   useEffect(() => () => clearTimeout(restT.current), []);
   t.cam = cam;
-  const insets = () => { const W = vp.current.clientWidth, H = vp.current.clientHeight, wide = W > 900, up = wide && g.phase === 'setup' && document.querySelector('.setup:not(.folded):not(.bye)'); return { l: wide ? (S.left ? 312 : 76) : 14, r: wide ? (S.panel || S.sel || S.hist || M.activeScene(g) ? 376 : 24) : 14, t: up ? Math.min(up.offsetTop + up.offsetHeight + 22, H - 330) : wide ? 158 : 128, b: wide ? 104 : 150, W, H }; };
+  const insets = () => { const W = vp.current.clientWidth, H = vp.current.clientHeight, wide = W > 900, up = wide && g.phase === 'setup' && document.querySelector('.setup:not(.folded):not(.bye)'); return { l: wide ? (S.left ? 312 : 76) : 14, r: wide ? (S.panel || S.sel || S.hist || M.activeScene(g) ? 376 : 24) : 14, t: up ? Math.min(up.offsetTop + up.offsetHeight + 22, H - 330) : wide ? 158 : 128, b: wide ? (document.querySelector('.bottom')?.dataset.up ? 172 : 104) : 150, W, H }; };
   const fit = () => { const L = LR.current, i = insets(), aw = i.W - i.l - i.r, ah = i.H - i.t - i.b, k = Math.max(i.W > 900 ? 0.45 : 0.55, Math.min(1.1, aw / L.w, Math.max(ah / L.h, 0.8))); const c = cam.current; c.k = k; c.x = L.w * k < aw ? i.l + (aw - L.w * k) / 2 : i.l; c.y = i.t + Math.max(0, Math.min(60, (ah - L.h * k) / 2)); c.ready = true; setZoom(k); paint(); };
   const glideT = useRef(0), glide = (ms = 360) => { const w = world.current; if (!w || calm()) return; w.style.setProperty('--ms', ms + 'ms'); w.classList.add('glide'); clearTimeout(glideT.current); glideT.current = setTimeout(() => world.current?.classList.remove('glide'), ms + 40); };
   const zoomAt = (k, px, py) => { const c = cam.current; c.auto = false; k = Math.max(0.25, Math.min(2, k)); c.x = px - (px - c.x) * (k / c.k); c.y = py - (py - c.y) * (k / c.k); c.k = k; setZoom(k); stir(); paint(); };

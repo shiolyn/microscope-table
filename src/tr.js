@@ -283,6 +283,72 @@ Next: Palette :: İleri: Palette
 Put something in Yes when others would not expect it. Put something in No when they would, and you do not want it. {0} :: Başkalarının beklemeyeceği bir şeyi Evet'e yaz. Bekleyecekleri ama senin istemediğin bir şeyi Hayır'a yaz. {0}
 Use it to set your own limits. :: Kendi sınırlarını çizmek için kullan.
 Talk it over: everybody should be happy with the list. This is the last thing you decide as a group. :: Birlikte konuşun, liste herkesin içine sinsin. Grup olarak verdiğiniz son karar bu.
+# Oturum, oylama, mola, defter ve geniş sayfa
+Write on a wide page :: Geniş sayfada yaz
+Back to the small panel :: Küçük panele dön
+Put it here :: Buraya koy
+Your card :: Senin kartın
+Your card. Move it with the arrow keys. :: Senin kartın. Ok tuşlarıyla yerini değiştir.
+Its place in the history :: Tarihteki yeri
+The table still votes on another Scene. :: Masa hâlâ başka bir Scene'i oyluyor.
+Publish Scene :: Scene'i yayımla
+Notebook :: Defter
+Something new in the notebook :: Defterde yeni bir şey var
+The table decides on the tone of a Scene :: Masa bir Scene'in tonuna karar veriyor
+A Scene was told. Say whether it was Light or Dark. :: Bir Scene anlatıldı. Light mı Dark mı, oyunu ver.
+The round is over. Which cards did you like? :: Tur bitti. Hangi kartları sevdin?
+A short break after each round :: Her turdan sonra kısa mola
+Everybody can give hearts and stars to the cards they liked. :: Herkes sevdiği kartlara kalp ve yıldız verebilir.
+Session :: Oturum
+Rounds still to play :: Kalan tur sayısı
+How many rounds? :: Kaç tur oynanacak?
+Leave it empty to play without counting. :: Saymadan oynamak için boş bırak.
+One round is one Focus: with {0} players that is {1} turns and a Legacy. :: Bir tur bir Focus demek: {0} oyuncuyla {1} sıra ve bir Legacy.
+Last round :: Son tur
+round left :: tur kaldı
+rounds left :: tur kaldı
+{0} rounds left :: {0} tur kaldı
+This is the last Focus. Play towards an ending. :: Bu son Focus. Oyunu bir sona doğru götürün.
+Session: rounds, or end it :: Oturum: tur sayısı ya da bitirme
+Put aside :: Kenara al
+Light or Dark? :: Light mı, Dark mı?
+{0} told a Scene. Talk about it, then say how it feels to you. :: {0} bir Scene anlattı. Üzerine konuşun, sonra sana nasıl geldiğini söyle.
+Not decided yet: {0}{1} :: Henüz seçmeyenler: {0}{1}
+It is Light :: Light olsun
+It is Dark :: Dark olsun
+{0} closes the vote when everybody is ready. :: Herkes hazır olunca {0} oylamayı bitirecek.
+What the table gave this card :: Masanın bu karta verdikleri
+Stars :: Yıldızlar
+{0} of 3 stars :: 3 yıldızdan {0}
+You gave :: Verdiğin
+Your stars :: Yıldız ver
+Give :: Ver
+Your stars are on the card. They cannot be changed any more. :: Yıldızların kartta. Artık değiştirilemez.
+Round {0} is over: {1} :: {0}. tur bitti: {1}
+Give one heart to the card you loved most, and one to three stars to any others. Both are optional. Nobody ever sees who gave what. :: En sevdiğin karta bir kalp, istediğin diğer kartlara 1 ile 3 arası yıldız ver. İkisi de isteğe bağlı. Kimin ne verdiğini kimse görmez.
+My favourite :: En sevdiğim
+A short break :: Kısa bir mola
+The planned rounds are over :: Planlanan turlar bitti
+Sent. It goes on when everybody is ready. :: Gönderildi. Herkes hazır olunca devam edilecek.
+I am ready :: Hazırım
+Send, I am ready :: Gönder, hazırım
+Go on without waiting :: Beklemeden devam et
+Do you want to go on? :: Devam etmek istiyor musunuz?
+Enough for today :: Bugünlük yeterli
+If you go on: how many more rounds? :: Devam edilirse kaç tur daha?
+The vote is a wish. The last word is yours. :: Oylama masanın isteğini gösterir. Son söz senin.
+{0} has the last word. :: Son söz {0} adlı oyuncuda.
+Bring it back :: Geri getir
+Done with it :: Bununla işim bitti
+Edit note :: Notu düzenle
+New note :: Yeni not
+Something to remember for later :: Sonra hatırlanacak bir şey
+Write it down :: Deftere yaz
+Loose threads, names and ideas that should not get lost. :: Kaybolmaması gereken yarım kalmış işler, isimler ve fikirler.
+Loose threads, names and questions that should not get lost. Everybody reads it, also between sessions. Each player changes only their own notes. :: Kaybolmaması gereken yarım kalmış işler, isimler ve sorular. Oturum kapalıyken de herkes okuyup yazabilir. Herkes yalnızca kendi notunu değiştirir.
+Hide what is done :: Bitenleri gizle
+Show what is done ({0}) :: Bitenleri göster ({0})
+the break after a round :: tur arası mola
 # Oda, lobi ve birlikte kurulum
 named the room {0} :: odaya isim verdi: {0}
 Name of the history :: Tarihin adı
@@ -738,7 +804,7 @@ Required, up to 2 :: Zorunlu, en fazla 2
 Someone must play them. :: Biri onları oynamalı.
 Banned, up to 2 :: Yasak, en fazla 2
 Nobody may play them. :: Kimse onları oynayamaz.
-Talk it over with the table before you choose. :: Seçmeden önce masayla konuş.
+Only your own vote. When you publish the Scene, everybody reads it and the table decides together. :: Yalnızca senin oyun. Scene'i yayımlayınca herkes okur ve tona birlikte karar verirsiniz.
 Answer :: Cevap
 Open the Stage :: Stage'i aç
 Start Scene :: Scene'i başlat
@@ -1305,6 +1371,7 @@ Still open :: Henüz açık
 ## History :: ## Tarih
 ## Focuses :: ## Focus'lar
 ## Legacies :: ## Legacy'ler
+## Notebook :: ## Defter
 
 # Hazır özellik adları ve gruplar (oyunda İngilizce saklanır, ekranda böyle görünür)
 loc:Main :: Ana

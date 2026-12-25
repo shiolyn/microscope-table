@@ -22,6 +22,7 @@ export function docs(g, mine = {}) {
   for (const [set, own] of [[g.notes, false], [mine, true]]) for (const n of M.sorted(set, 'at')) if (n.t) add('note', n.id, [['note', n.t]], { own, who: g.players?.[n.by]?.name });
   for (const f of M.sorted(g.focuses, 'at')) add('focus', f.id, [['focus', f.text]], { who: g.players?.[f.by]?.name });
   for (const l of M.legs(g)) add('legacy', l.id, [['legacy', l.text]], { who: g.players?.[l.by]?.name });
+  for (const n of M.sorted(g.book, 'at')) add('book', n.id, [['note', n.t]], { who: g.players?.[n.by]?.name });
   for (const p of M.vals(g.palette)) add('palette', p.id, [['palette', p.text]], { side: p.side });
   for (const c of M.sorted(g.chat, 'at').reverse()) add('chat', c.id, [['chat', c.t]], { who: g.players?.[c.by]?.name });
   return o;

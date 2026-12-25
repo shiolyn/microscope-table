@@ -212,6 +212,7 @@ export class CloudStore extends Base {
       listen('live/' + this.id + '/c', v => { this.cursors = byKey(v); this.cursorSubs.forEach(f => f()); });
       listen('live/' + this.id + '/l', v => { this.lasers = byKey(v); this.laserSubs.forEach(f => f()); });
       listen('locks/' + this.id, v => { this.locks = v || {}; this.emit(); });
+      listen('ratings/' + this.id + '/' + this.uid, v => { this.rated = v || {}; this.emit(); });
       listen('private/' + this.id + '/' + this.uid, v => { this.mine = v || {}; this.emit(); });
       this.offs.push(D.onValue(this.path('.info/serverTimeOffset'), s => { this.skew = s.val() || 0; }));
       this.offs.push(D.onValue(this.path('.info/connected'), s => {
@@ -277,7 +278,12 @@ export class CloudStore extends Base {
   setManager(uid, on) { return this.put({ ['managers/' + uid]: on || null }); }
   async renewInvite() { const { D } = this.f, old = this.game.invite, code = roomCode(); await D.set(this.path(`rooms/${this.id}/invite`), code); await D.set(this.path('invites/' + code), { room: this.id }); if (old) await D.remove(this.path('invites/' + old)); return code; }
   // ----- session -----
-  startSession() { return this.put({ session: { open: true, by: this.uid, openedAt: NOW, lastAt: NOW } }); }
+  /** `rounds` is how many the table wants to play, the running one included. 0 plays without counting. */
+  until(rounds) { return rounds ? (this.game.turn?.round || 1) + rounds - 1 : null; }
+  startSession(rounds = 0) { return this.put({ session: { open: true, by: this.uid, openedAt: NOW, lastAt: NOW, until: this.until(rounds) } }); }
+  setRounds(rounds, more) { return this.put({ 'session/until': this.until(rounds), ...more }); }
+  /** Hearts and stars: what this player gave is theirs to read alone, the card only learns the sum. */
+  async rate(card, s, h, r) { const { D } = this.f; try { await D.update(this.path(''), { [`ratings/${this.id}/${this.uid}/${card}`]: tidy({ s, h: h || null, r }), [`rooms/${this.id}/likes/${card}`]: { h: D.increment(h ? 1 : 0), s: D.increment(s) } }); return true; } catch (e) { this.error = 'That change was not saved. ' + explain(e); this.emit(); return false; } }
   endSession() { this.flushLog(); return this.put({ session: { ...this.game.session, open: false, closedAt: NOW } }); }
   // ----- one person per worldbuilding page -----
   lockOf(id) { const l = this.locks[id]; return l && l.at > this.now() - 45000 && !(l.uid === this.uid && l.dev === DEVICE) ? l : null; }
@@ -327,7 +333,7 @@ export class CloudStore extends Base {
   /** Everything goes in one step. The rules check it against the state before, where this player is still the host. */
   async destroy() {
     const { D } = this.f, seen = this.path(`users/${this.uid}/rooms/${this.id}/seen`), p = { ['rooms/' + this.id]: null, [`users/${this.uid}/rooms/${this.id}`]: null };
-    for (const k of ['media', 'ballots', 'history', 'details', 'locks', 'live']) p[`${k}/${this.id}`] = null; if (this.game.invite) p['invites/' + this.game.invite] = null;
+    for (const k of ['media', 'ballots', 'history', 'details', 'locks', 'live', 'ratings']) p[`${k}/${this.id}`] = null; if (this.game.invite) p['invites/' + this.game.invite] = null;
     clearTimeout(this.typingT); this.typing = null; this.gone = true; D.onDisconnect(seen).cancel().catch(() => {});
     try { await D.update(this.path(''), p); } catch (e) { this.gone = false; this.error = explain(e); this.emit(); return false; } await disk.del('rooms', this.id).catch(() => {}); return true;
   }

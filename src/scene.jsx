@@ -5,6 +5,7 @@ import * as M from './model.js';
 import { useT, Field, Text, LiveText, Chips, Avatar, Who, Tone, TonePick, Seg, Dots, toast, ask, AddLine, Sure, Soft, Why, WhyField } from './core.jsx';
 import { Picker, Linked, linked, openEntry } from './rich.jsx';
 import { openForm, passes, CardTools } from './forms.jsx';
+import { RateRow } from './together.jsx';
 
 const rich = (s, codex) => { // **bold** and *italic*, nothing else
   const out = []; let i = 0, m; const re = /\*\*(.+?)\*\*|\*(.+?)\*/g; while ((m = re.exec(s))) { out.push(linked(s.slice(i, m.index), codex), m[1] ? <b>{linked(m[1], codex)}</b> : <em>{linked(m[2], codex)}</em>); i = m.index + m[0].length; } out.push(linked(s.slice(i), codex)); return out;
@@ -240,7 +241,7 @@ export function ScenePanel({ id }) {
       {live && !store.canPlay && <p class="note"><Info />This Scene waits until the next session.</p>}</div>
       {push === 'push' ? <Push key={g.push?.id || 'new'} sc={sc} start={!g.push} done={() => setMode(null)} /> : push === 'end' ? <><EndScene sc={sc} /><button class="btn full quiet" onClick={() => setMode(null)}>Not yet</button></> : (playing || M.has(sc.log) || M.has(sc.notes)) && <Log sc={sc} />}
       {id && ents.length > 0 && <><h4>In the codex</h4><Chips items={ents.map(e => ({ id: e.id, label: e.name, onClick: () => openEntry(ui, e.id) }))} /></>}{id && sc.link && <><h4>Link to the Focus</h4><p>{sc.link}</p></>}
-      {id && !live && <p class="meta">{sc.by && g.players?.[sc.by] && <>Added by <Who p={g.players[sc.by]} /></>}{sc.focus && g.focuses?.[sc.focus] ? <> under the Focus "{g.focuses[sc.focus].text}"</> : null}{sc.legacy && g.legacies?.[sc.legacy] ? <> for the Legacy "{g.legacies[sc.legacy].text}"</> : null}</p>}
+      {id && !live && <RateRow c={sc} />}{id && !live && <p class="meta">{sc.by && g.players?.[sc.by] && <>Added by <Who p={g.players[sc.by]} /></>}{sc.focus && g.focuses?.[sc.focus] ? <> under the Focus "{g.focuses[sc.focus].text}"</> : null}{sc.legacy && g.legacies?.[sc.legacy] ? <> for the Legacy "{g.legacies[sc.legacy].text}"</> : null}</p>}
       {playing && store.canPlay && !push && <div class="mplay"><button class="btn" onClick={() => setMode('push')}>{solo ? <Dices /> : <Swords />}{solo ? 'Two fates' : 'Push'}</button><button class="btn" onClick={() => setMode('end')}><Check />End the Scene</button></div>}</div>
     {id && !live && <CardTools id={sc.id} />}</Box>;
 }

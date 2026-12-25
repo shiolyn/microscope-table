@@ -9,7 +9,7 @@ import { Thumb } from './media.jsx';
 
 const WORD = { period: 'the Period', event: 'the Event', scene: 'the Scene', entry: 'the page' };
 const FIELD = { title: loc('text'), desc: 'description', tone: loc('tone'), link: 'link to the Focus', links: 'linked pages', why: 'reason for the tone', legacy: 'Legacy', ord: loc('place'), question: 'Question', setting: loc('setting'), text: loc('story'), answer: 'Answer', name: loc('name'), cat: 'category', group: loc('group'), role: loc('role'), aka: 'other names', traits: 'key traits', cover: loc('picture'), media: 'images and videos', body: 'article', with: 'connected pages', event: 'Event it belongs to', period: 'Period it belongs to', t: loc('text') };
-const SET = { skip: 'skipping turns', palEdit: 'changing the Palette during play', guide: 'rule reminders', oracle: 'the Oracle', extendTwo: 'longer rounds for two', idleMin: 'quiet minutes before a session ends', soloTurns: 'turns in each Focus', legacyCap: 'Legacies to keep', mood: 'the odds of Light' };
+const SET = { skip: 'skipping turns', palEdit: 'changing the Palette during play', rest: 'the break after a round', guide: 'rule reminders', oracle: 'the Oracle', extendTwo: 'longer rounds for two', idleMin: 'quiet minutes before a session ends', soloTurns: 'turns in each Focus', legacyCap: 'Legacies to keep', mood: 'the odds of Light' };
 const NOTE = { sticky: 'a note', text: 'a text', arrow: 'an arrow', pen: 'a drawing' };
 const list = a => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a.at(-1)}`);
 const q = n => (n ? <b>{n}</b> : <i>untitled</i>);

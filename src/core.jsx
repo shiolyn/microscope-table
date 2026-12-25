@@ -14,7 +14,7 @@ export const useForce = () => useReducer(x => x + 1, 0)[1];
 export function makeUi() {
   const subs = new Set();
   const u = {
-    s: { view: 'canvas', level: 'chronicle', sel: null, panel: null, tool: 'select', left: innerWidth > 900, chat: false, oracle: false, dlg: null, entry: null, cat: 'all', codexForm: null, trail: [], arrow: ls.get('arrow', 'dash'), trace: '', focusOn: null, lastSeenChat: Date.now(), hist: false, media: false, changesOf: null, viewer: null, laser: ls.get('laser', 'dot'), picks: ls.get('picks', true) },
+    s: { view: 'canvas', level: 'chronicle', sel: null, panel: null, tool: 'select', left: innerWidth > 900, chat: false, oracle: false, dlg: null, entry: null, cat: 'all', codexForm: null, trail: [], arrow: ls.get('arrow', 'dash'), trace: '', focusOn: null, lastSeenChat: Date.now(), hist: false, book: false, aside: null, wide: false, media: false, changesOf: null, viewer: null, laser: ls.get('laser', 'dot'), picks: ls.get('picks', true) },
     set(p) { u.s = { ...u.s, ...p }; subs.forEach(f => f()); },
     sub(f) { subs.add(f); return () => subs.delete(f); },
   };

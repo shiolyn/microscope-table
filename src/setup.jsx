@@ -22,6 +22,7 @@ export function Options({ s, set, solo, host = true, runs = true, idle }) {
       <Opt on={!!s.oracle} off={!runs} set={v => set('oracle', v)} label="Show the Oracle (dice and ideas) at this table">For when nothing comes to mind. The book plays without it.</Opt>
       <Opt on={s.extendTwo !== false} off={!runs} set={v => set('extendTwo', v)} label="Longer rounds when only two people play">Otherwise the second player hardly gets a turn.</Opt>
       <Opt on={s.palEdit !== false} off={!host} set={v => set('palEdit', v)} label="The Palette can change during play">The book closes it after the setup.{!host && <> The host decides.</>}</Opt></>}
+    {!solo && <Opt on={s.rest !== false} off={!runs} set={v => set('rest', v)} label="A short break after each round">Everybody can give hearts and stars to the cards they liked.</Opt>}
     <Opt on={!!s.skip} off={!host} set={v => set('skip', v)} label="Turns can be skipped">The book wants everybody to add something, however small.{!host && <> The host decides.</>}</Opt>
     {idle && <label class="range"><span>A session ends by itself after {s.idleMin || 60} quiet minutes</span><input type="range" min="15" max="240" step="15" value={s.idleMin || 60} onChange={e => set('idleMin', +e.currentTarget.value)} /></label>}</>;
 }

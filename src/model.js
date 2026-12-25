@@ -151,6 +151,16 @@ export function sceneWaiting(g, sc) {
   if (sc.status === 'thoughts') return o.find(p => mainChar(sc, p.id) && !mainChar(sc, p.id).thought) || null;
   return null;
 }
+// ---------- rounds, breaks and hearts ----------
+/** The told Scene the table votes on right now. */
+export const judged = g => { const s = g.poll?.kind === 'tone' && g.scenes?.[g.poll.scene]; return s?.status === 'judge' ? { ...s, id: g.poll.scene, type: 'scene' } : null; };
+/** Rounds that are left in this session, the running one included. null when nobody counts. */
+export const roundsLeft = g => { const u = g.session?.until; return u ? Math.max(0, u - (g.turn?.round || 1) + 1) : null; };
+export const roundsOver = g => g.phase === 'play' && g.turn?.step === 'focus' && roundsLeft(g) === 0;
+/** The table takes a break after a round, if it wants breaks at all. */
+export const resting = g => g.phase === 'play' && g.turn?.step === 'focus' && !!g.rest?.round && roundCards(g, g.rest.round).length > 0;
+/** Everything made in one round, the card for the Legacy included. */
+export const roundCards = (g, r) => { const f = vals(g.focuses).filter(x => x.round === r).sort((a, b) => b.at - a.at)[0]; return f ? allCards(g).filter(c => !c.bookend && (c.focus === f.id || (!c.focus && c.at >= f.at))).sort((a, b) => a.at - b.at) : []; };
 export const madeList = g => sorted(g.turn?.made, 'n');
 export function endTurnPatch(g) {
   const t = g.turn;
@@ -159,7 +169,7 @@ export function endTurnPatch(g) {
     return { 'turn/step': 'legacy', 'turn/i': 0, 'turn/made': null };
   }
   if (t.step === 'legacy') return { 'turn/step': 'explore', 'turn/made': null };
-  if (t.step === 'explore') return { turn: { round: (t.round || 1) + 1, lens: leftOf(g, t.lens).id, step: 'focus', i: 0 }, legacyDrop: null };
+  if (t.step === 'explore') return { turn: { round: (t.round || 1) + 1, lens: leftOf(g, t.lens).id, step: 'focus', i: 0 }, legacyDrop: null, ...(!isSolo(g) && g.settings?.rest !== false ? { rest: { round: t.round || 1 } } : {}) };
   return { 'turn/step': 'make', 'turn/i': 0, 'turn/made': null };
 }
 /** Passing a turn. Without a Focus nothing can be made, so passing that step hands the Lens on. */
@@ -239,7 +249,7 @@ export function toneLean(g, sc) {
 
 // ---------- new game ----------
 export const PLAYER_COLORS = ['#DB6B5C', '#CF952F', '#3F8586', '#7D8B47', '#8E5F8C', '#4F6FA3'];
-export const defaults = solo => ({ guide: 'guide', extendTwo: true, mood: 5, soloTurns: 3, legacyCap: 3, oracle: solo, ...(solo ? { skip: false } : { idleMin: 60, skip: false, palEdit: false }) });
+export const defaults = solo => ({ guide: 'guide', extendTwo: true, mood: 5, soloTurns: 3, legacyCap: 3, oracle: solo, ...(solo ? { skip: false } : { idleMin: 60, skip: false, palEdit: false, rest: true }) });
 export function newGame({ mode, player, uid, name, settings }) {
   const solo = mode === 'solo', pid = solo ? rid(8) : uid; // at a shared table the seat is the player, so nobody else can sit in it
   return {
@@ -311,6 +321,7 @@ export function toMarkdown(g) {
   }
   const f = sorted(g.focuses, 'at'); if (f.length) o.push('## Focuses', '', ...f.map((x, i) => `${i + 1}. ${x.text} (${g.players?.[x.by]?.name || '?'})`), '');
   const l = legs(g); if (l.length) o.push('## Legacies', '', ...l.map(x => `- ${x.text} (${g.players?.[x.by]?.name || '?'})`), '');
+  const b = sorted(g.book, 'at'); if (b.length) o.push('## Notebook', '', ...b.map(x => `- ${x.done ? '~~' : ''}${x.t.replace(/\n+/g, ' ')}${x.done ? '~~' : ''} (${g.players?.[x.by]?.name || '?'})`), '');
   const c = vals(g.codex);
   if (c.length) { o.push('## Worldbuilding', ''); for (const k in CATS) { const m = c.filter(e => e.cat === k); if (!m.length) continue; o.push(`### ${CATS[k]}`, ''); for (const e of m) { o.push(`- **${e.name}**${e.role ? ` (${e.role})` : ''}${e.desc ? `: ${e.desc.replace(/\n+/g, ' ')}` : ''}`); sorted(e.traits, 'n').forEach(x => o.push(`  - ${loc(x.k)}: ${x.v}`)); if (e.body) o.push('', html2md(e.body), ''); } o.push(''); } }
   return o.join('\n');
