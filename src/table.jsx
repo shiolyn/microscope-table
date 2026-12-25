@@ -11,6 +11,7 @@ import { Timeline } from './timeline.jsx';
 import { Codex } from './codex.jsx';
 import { Export } from './files.jsx';
 import { Spawn } from './spawn.jsx';
+import { LessonStart, LessonButtons } from './learn.jsx';
 import { Changes, HistoryPanel } from './changes.jsx';
 import { waiting, prefs, setPrefs, inFront, chime, wakeSound, notify, unnotify, askDesk, deskState } from './alerts.js';
 import { Backups } from './backups.jsx';
@@ -137,7 +138,7 @@ function AlertPrefs() {
 function TurnBar() {
   const { store, ui } = useT(), g = store.game, st = M.seats(g), sc = M.activeScene(g), a = M.actorId(g), rev = sc && !M.isSolo(g) && sc.status !== 'playing', lens = g.turn?.lens, cur = sc ? M.sceneWaiting(g, sc)?.id : a, on = id => store.kind === 'local' || Object.values(store.peers).some(v => v.pid === id), ord = rev ? M.sceneOrder(g, sc.maker).map(p => p.id) : [], solo = M.isSolo(g), seq = M.sequence(g);
   const chat = M.vals(g.chat).filter(c => c.at > ui.s.lastSeenChat && c.by !== store.pid).length, expl = ui.s.dlg === 'turns';
-  const typing = id => Object.entries(store.peers).some(([u, v]) => u !== store.cid && v.pid === id && v.act);
+  const typing = id => Object.entries(store.peers).some(([u, v]) => u !== store.cid && v.pid === id && v.act && v.act.k !== 'learn');
   return <div class="panel turnbar"><button class={'orderbtn' + (rev ? ' rev' : '')} aria-expanded={expl} onClick={() => ui.set({ dlg: expl ? null : 'turns' })} title="See the order and why it works this way"><b>{solo ? 'Solo' : 'Turn order'}</b>{!solo && (rev ? <RotateCcw /> : <RotateCw />)}<small>{g.phase === 'lobby' ? 'Lobby' : g.phase === 'setup' ? 'Setup' : rev ? 'Reversed for the Scene' : g.turn.step === 'make' ? `Turn ${(g.turn.i || 0) + 1} of ${seq.length}` : g.turn.step === 'focus' ? 'Focus' : 'Legacies'}</small></button>
     <Rounds /><div class="seats">{st.map(p => { const l = M.legs(g).filter(x => x.by === p.id); return <div class={'seat' + (cur === p.id ? ' cur' : '')} key={p.id} title={p.name + (l.length ? ` • ${l.map(x => x.text).join(', ')}` : '')} style={{ '--c': p.color }}><span class="av"><Avatar p={p} size={34} ring={cur === p.id} on={on(p.id)} />{lens === p.id && !solo && <em class="lens"><Crown />Lens</em>}{rev && <i class="n">{ord.indexOf(p.id) + 1}</i>}</span><span class="sn"><b>{p.name}{typing(p.id) && <Dots />}</b><small>{l.length ? `${l.length > 1 ? 'Legacies' : 'Legacy'}: ${l.map(x => x.text).join(', ')}` : !on(p.id) ? 'Away' : g.phase === 'play' ? 'No Legacy yet' : 'Here'}</small></span></div>; })}</div>
     {!solo && <button class="btn primary chatbtn" title="Chat" aria-expanded={ui.s.chat} onClick={() => ui.set({ chat: !ui.s.chat, lastSeenChat: Date.now() })}><MessageCircle /><span>Chat</span>{chat > 0 && !ui.s.chat && <i class="badge">{chat}</i>}</button>}
@@ -198,7 +199,7 @@ function Share() {
 }
 function Rules() {
   const { ui } = useT();
-  return <Modal title="Rules at a glance" onClose={() => ui.set({ dlg: null })}><div class="rules">
+  return <Modal title="Rules at a glance" onClose={() => ui.set({ dlg: null })}><LessonButtons first={() => ui.set({ dlg: null })} /><div class="rules">
     <h3>The idea</h3><p>You build a history from the outside in. You already know how it begins and ends. You play to find out what happened between, and why. Nobody wins, nobody owns anything, and nothing is ever closed: a ruined city can always be visited before its fall.</p>
     <h3>One round</h3><ol><li>The Lens chooses a Focus.</li><li>The Lens makes one thing, or two if one sits inside the other.</li><li>Everyone else makes one thing, going left.</li><li>The Lens makes one last thing, or two nested.</li><li>The player right of the Lens picks a Legacy, then explores one with an Event or a dictated Scene.</li><li>The next player to the left becomes the Lens.</li></ol>
     <h3>Three things to make</h3><ul><li><b>Period:</b> a whole era. Goes between two others.</li><li><b>Event:</b> one thing that happened in a Period. Always say how it ended.</li><li><b>Scene:</b> one moment in an Event that answers a Question.</li></ul><p>Every card is Light or Dark. You cannot be wrong, you only have to say why.</p>
@@ -277,7 +278,7 @@ export function Table({ theme, flip }) {
     {stage && <Stage />}
     {!shut && g.phase === 'setup' && S.view === 'canvas' && !stage && <Setup />}
     {dock}
-    <div class="bottom" ref={bottom}>{S.view === 'canvas' && !stage && !shut && <Tools />}<div class="bmid"><AwayTurn /><SceneStep /><TurnAlert /><DropOffer /><AsidePill /><Now /><TurnBar /></div></div>
+    <div class="bottom" ref={bottom}>{S.view === 'canvas' && !stage && !shut && <Tools />}<div class="bmid"><LessonStart /><AwayTurn /><SceneStep /><TurnAlert /><DropOffer /><AsidePill /><Now /><TurnBar /></div></div>
     {S.dlg === 'turns' && <Turns />}{S.chat && <Chat />}{S.oracle && <Oracle />}
     <TableTalk />{S.dlg === 'session' && <SessionDlg />}{S.dlg === 'share' && <Share />}{S.dlg === 'export' && <Export />}{S.dlg === 'spawn' && <Spawn key={S.spawn} />}{S.dlg === 'search' && <SearchDlg />}{S.dlg === 'backups' && <Backups store={store} onClose={() => ui.set({ dlg: null })} />}{S.dlg === 'changes' && <Changes />}{S.dlg === 'rules' && <Rules />}{S.dlg === 'settings' && <SettingsDlg />}{S.dlg === 'join' && !store.pid && <Join />}
     {store.stale ? store.waited && <Box kind="drop" class="panel offline" role="status"><WifiOff />Offline. This is the table as this device last saw it, {new Date(store.savedAt).toLocaleString(locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}. You can read, not change.</Box> : store.kind === 'cloud' && !store.connected && <Box kind="drop" class="panel offline" role="status"><WifiOff />Connection lost. Your changes are sent when it returns.</Box>}

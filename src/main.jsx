@@ -13,6 +13,9 @@ import { Backups } from './backups.jsx';
 import { Options } from './setup.jsx';
 import { Table } from './table.jsx';
 import { clearDrafts } from './forms.jsx';
+import { setTable } from './lesson.js';
+import { Learn, LessonHome, knowsGame, useLesson } from './learn.jsx';
+import { Tour } from './tour.jsx';
 
 // Preact 11 no longer adds px to numeric styles on its own.
 const PX = new Set(['left', 'top', 'right', 'bottom', 'width', 'height', 'fontSize']), prevVnode = options.vnode;
@@ -23,7 +26,7 @@ let pending = null; // a freshly made game waiting for its table to open
 
 function Home({ theme, flip }) {
   const [games, setGames] = useState(null), [rooms, setRooms] = useState(ls.get('rooms', [])), [dlg, setDlg] = useState(null), [name, setName] = useState(ls.get('name', '')), [code, setCode] = useState(''), inp = useRef(), ready = firebaseReady(), [title, setTitle] = useState(''), [opts, setOpts] = useState({});
-  const load = () => localGames().then(setGames); useEffect(() => { load(); }, []);
+  const load = () => localGames().then(l => { knowsGame(l.length); setGames(l); }); useEffect(() => { load(); }, []);
   const [busy, setBusy] = useState(false), make = async mode => { const n = name.trim() || (mode === 'solo' ? 'You' : ''), mk = uid => M.newGame({ mode, player: { name: n }, uid, name: title.trim(), settings: opts }).game; if (name.trim()) ls.set('name', name.trim()); if (mode === 'solo') { const id = M.rid(10); pending = { id, make: mk }; location.hash = `/g/${id}`; return; } setBusy(true); try { location.hash = '/r/' + (await createRoom(mk)); } catch (e) { toast(explain(e)); setBusy(false); } };
   useEffect(() => { if (!ready || !savedCode()) return; let off, gone; watchRooms(setRooms).then(f => { gone ? f() : (off = f); }).catch(() => {}); return () => { gone = true; off?.(); }; }, []);
   const open = async f => { try { const d = JSON.parse(await f.text()); if (isTransfer(d)) return setDlg({ transfer: d }); const g = readGame(d); if (!g) throw 0; setDlg({ game: g }); } catch { toast('This file was not made by this app.'); } };
@@ -35,6 +38,7 @@ function Home({ theme, flip }) {
     <div class="starts"><button class="panel start" onClick={() => { setTitle(''); setOpts({}); setDlg('solo'); }}><User /><b class="serif">Play solo</b><span>Dice, an oracle and a journal instead of a table. Saved in this browser.</span></button><button class="panel start" onClick={() => { setTitle(''); setOpts({}); setDlg(ready ? 'table' : 'nofb'); }}><Users /><b class="serif">Open a shared table</b><span>Invite friends with a link. Everyone sees the same canvas live.</span></button><button class="panel start" onClick={() => setDlg(ready ? 'join' : 'nofb')}><LogIn /><b class="serif">Join a table</b><span>Got a code? Enter it here. With a link you are already on your way.</span></button></div>
     {rooms.length > 0 && <section><h2>Shared tables</h2><ul class="games">{rooms.map(r => <li class="panel" key={r.id}><a href={'#/r/' + r.id}><b class="serif">{r.title || 'A new history'}</b>{r.pic && <small class="pict">{r.pic}</small>}<small>{r.host ? 'You are the host' : r.role === 'watcher' ? 'Watching' : 'Playing'}, last opened {when(r.at)}</small></a><button class="icon ghost" aria-label="Take off this list" title="Take off this list" onClick={async () => { if (await ask({ title: 'Take this table off your list?', lines: ['You keep your seat. To open the table again you need its current invite link.'], yes: 'Take it off' })) { forgetRoom(r.id).catch(e => toast(explain(e))); } }}><Trash2 /></button></li>)}</ul></section>}
     <section><h2>Solo histories</h2>{games?.length ? <ul class="games">{games.map(x => <li class="panel" key={x.id}><a href={'#/g/' + x.id}><b class="serif">{M.nameOf(x.game) || 'Untitled history'}</b>{x.game.name && x.game.bigPicture && <small class="pict">{x.game.bigPicture}</small>}{strip(x.game)}<small>{M.vals(x.game.periods).length} Periods, {M.vals(x.game.events).length} Events, {M.vals(x.game.scenes).length} Scenes. Last played {when(x.updatedAt)}</small></a><button class="icon ghost danger" aria-label="Delete this history" onClick={() => del(x)}><Trash2 /></button></li>)}</ul> : games && <p class="hint">None yet. Start one above, or open a file you exported earlier.</p>}<div class="row"><button class="btn" onClick={() => inp.current.click()}><FolderOpen />Open a file</button><button class="btn" onClick={() => setDlg('backups')}><Archive />Backups</button></div><input ref={inp} hidden type="file" accept=".json,application/json" onChange={e => { const f = e.currentTarget.files[0]; f && open(f); e.currentTarget.value = ''; }} /></section>
+    <LessonHome />
     {ready && <Identity />}
     <section class="ident"><h2>Move to another computer</h2><p class="hint">The transfer file takes everything on this device with you, your seats and host rights included. On the other computer choose Open a file.</p><button class="btn" onClick={() => setDlg('move')}><PackageOpen />Make a transfer file</button></section>
     <footer class="meta">Microscope is by Ben Robbins, Lame Mage Productions. This is a home-made table, not an official product.</footer>
@@ -63,19 +67,20 @@ function Invite({ code }) {
   useEffect(() => { let on = true; acceptInvite(M.cleanCode(code)).then(id => on && location.replace('#/r/' + id)).catch(e => on && setErr(explain(e))); return () => { on = false; }; }, [code]);
   return <div class="splash"><Microscope />{err ? <><h1 class="serif">You cannot come in with this link</h1><p>{err}</p><a class="btn primary" href="#/">Back to all histories</a></> : <p>Opening the invitation</p>}</div>;
 }
-function Room({ r, theme, flip }) {
+function Room({ r, theme, flip, tour }) {
   const force = useForce(), [ctx] = useState(() => { const ui = makeUi(), store = r.k === 'g' ? new LocalStore(r.id) : new CloudStore(r.id); return { store, ui, leave: () => { location.hash = '/'; } }; });
   const { store, ui } = ctx;
-  useEffect(() => { const a = store.sub(force), b = ui.sub(force), p = pending?.id === r.id ? pending.make : null; pending = null; clearDrafts(); store.open(p ? p('local') : undefined); document.fonts?.ready.then(() => { ctx.fonts = 1; force(); }); if (window.__test) window.__test.ctx = ctx; const c = autoBackup(store); return () => { a(); b(); c(); store.close(); }; }, []);
+  useEffect(() => { const a = store.sub(force), b = ui.sub(force), p = pending?.id === r.id ? pending.make : null; pending = null; clearDrafts(); store.open(p ? p('local') : undefined); document.fonts?.ready.then(() => { ctx.fonts = 1; force(); }); if (window.__test) window.__test.ctx = ctx; const c = autoBackup(store); setTable(store); return () => { setTable(null); a(); b(); c(); store.close(); }; }, []);
   useEffect(() => () => { document.title = 'Microscope'; }, []); // while the table is open, TurnAlert writes the title
   if (store.status === 'loading') return <div class="splash"><Microscope /><p>Setting the table</p></div>;
   if (store.status !== 'ready') return <div class="splash"><Microscope /><h1 class="serif">{store.status === 'missing' ? 'There is no history here' : 'Could not open this table'}</h1><p>{store.status === 'missing' ? (r.k === 'g' ? 'Solo histories stay in the browser they were made in. Export the file there and open it here.' : 'Check the code. The host may have deleted it.') : store.error}</p><a class="btn primary" href="#/">Back to all histories</a></div>;
+  if (tour) return null; // the tour shows its own table; this one stays connected
   return <Ctx.Provider value={ctx}><Table theme={theme} flip={flip} /></Ctx.Provider>;
 }
 function App() {
-  const [r, set] = useState(route()), [theme, flip] = useTheme();
+  const [r, set] = useState(route()), [theme, flip] = useTheme(), on = useLesson(), tour = on === 'tour';
   useEffect(() => { const f = () => set(route()); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
-  return <>{r.k === 'home' || (r.k !== 'g' && !firebaseReady()) ? <Home theme={theme} flip={flip} /> : r.k === 't' ? <Invite code={r.id} key={r.id} /> : <Room key={r.k + r.id} r={r} theme={theme} flip={flip} />}<Toasts /><Asker /></>;
+  return <>{tour && <Tour theme={theme} flip={flip} />}{r.k === 'home' || (r.k !== 'g' && !firebaseReady()) ? !tour && <Home theme={theme} flip={flip} /> : r.k === 't' ? <Invite code={r.id} key={r.id} /> : <Room key={r.k + r.id} r={r} theme={theme} flip={flip} tour={tour} />}{on === 'game' && <Learn />}<Toasts /><Asker /></>;
 }
 render(<App />, document.getElementById('app'));
 if ('serviceWorker' in navigator && isSecureContext && /^https?:$/.test(location.protocol) && !window.__TAURI_INTERNALS__) navigator.serviceWorker.register('sw.js').catch(() => {});

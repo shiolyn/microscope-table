@@ -1551,5 +1551,135 @@ Your friends join with the new invitation. You go through the setup together, an
 The setup comes next, and everything here can still change there. :: Sırada kurulum var, buradaki her şey orada da değişebilir.
 Open the new game :: Yeni oyunu aç
 This game grew out of "{0}". :: Bu oyun "{0}" oyunundan doğdu.
+
+# Tutorial ve site turu
+The table is waiting for you. :: Masa seni bekliyor.
+The others have started the setup. :: Diğerleri kuruluma başladı.
+Go to the table :: Masaya geç
+A whole age, seen from far above. It goes between two others. :: Çok uzaktan bakılan koca bir çağ. İki Period'un arasına girer.
+One thing that happens inside a Period. Tell how it ends, too. :: Bir Period'un içinde olan tek bir olay. Nasıl bittiğini de söylersin.
+One moment inside an Event. It answers a Question. :: Bir Event'in içindeki tek bir an. Bir soruyu yanıtlar.
+Which of these is the better Event? :: Hangisi daha iyi bir Event?
+The guards of the guild march on Mirel's workshop :: Lonca muhafızları Mirel'in atölyesine yürür
+The guards burn the workshop, and Mirel escapes over the roofs :: Muhafızlar atölyeyi yakar, Mirel çatılardan kaçar
+Click one of the cards. :: Kartlardan birine tıkla.
+Yes. Everybody can picture what happened. How she got away could be a Scene. :: Evet. Ne olduğu herkesin gözünde canlanıyor. Nasıl kaçtığı da bir Scene olabilir.
+This one stops too early. Do they catch her? An Event always tells that, too. :: Bu erken bitiyor. Onu yakaladılar mı? Event bunu da söyler.
+The flame hums. It never did that before. :: Alev mırıldanıyor. Bunu daha önce hiç yapmamıştı.
+The guild master :: Lonca başkanı
+She looks around. The chair behind her is empty. :: Mirel arkasına bakıyor. Oradaki sandalye boş.
+Try another idea :: Başka bir fikir dene
+Push another idea :: Başka bir fikirle Push yap
+The other idea :: Öbür fikir
+Her missing brother is sitting in that chair. :: O sandalyede kayıp kardeşi oturuyor.
+You wrote two ways it could go and let the die choose. Now the brother is there. :: İki ihtimal yazdın, seçimi zara bıraktın. Artık kardeşi orada.
+Everybody votes at once with one to five fingers. This idea wins, so the brother is there. :: Herkes aynı anda bir ile beş parmak arası oy verir. Bu fikir kazandı, artık kardeşi orada.
+Legacy :: Legacy
+was the Lens :: Lens'ti
+is the Lens now :: şimdi Lens
+is next :: sıradaki
+You write a history together :: Birlikte bir tarih yazıyorsunuz
+You write a history :: Bir tarih yazıyorsun
+There is no game master, and nobody has a character of their own. Everybody at the table invents the history and has an equal say in it. :: Oyun yöneticisi yok, kimsenin kendine ait bir karakteri de yok. Tarihi masadaki herkes uydurur ve herkesin sözü eşittir.
+You know from the start how it ends. You play to find out how it came to that, and you may jump back and forth in time as you like. :: Sonunu en baştan bilirsin. Oraya nasıl gelindiğini bulmak için oynarsın ve zamanda istediğin gibi ileri geri atlarsın.
+There is no game master and no main character. You invent the whole history, and the Oracle helps with dice and ideas when you are stuck. :: Oyun yöneticisi yok, ana karakter de yok. Bütün tarihi sen uydurursun, takılınca Oracle zar ve fikirle yardım eder.
+First comes the beginning and the end :: Önce başlangıç ve son gelir
+These two Periods are the borders. Everything you play falls between them. A Period is a whole age: decades, sometimes centuries. :: Bu iki Period sınırları çizer. Oynadığınız her şey ikisinin arasına düşer. Period koca bir çağdır: onlarca, bazen yüzlerce yıl.
+Light means that it is mostly a good time, Dark means that it is mostly a sad one. :: Light, çoğunlukla iyi geçen bir zaman demektir. Dark, çoğunlukla acı geçen bir zaman.
+The Palette sets the limits :: Palette sınırları belirler
+Under Yes goes something nobody would expect, but you want to be able to use. Under No goes something the others might expect, but you do not want at all. :: Evet'e, kimsenin beklemeyeceği ama senin kullanabilmek istediğin bir şey yazılır. Hayır'a, başkalarının bekleyebileceği ama senin hiç istemediğin bir şey.
+You take turns until everybody has passed. After this you no longer plan together. :: Herkes pas diyene kadar sırayla eklersiniz. Bundan sonra artık birlikte plan yapılmaz.
+Under Yes goes something that would not usually fit, but you want to be able to use. Under No goes something that would fit, but you do not want at all. :: Evet'e, normalde pek uymayacak ama kullanabilmek istediğin bir şey yazılır. Hayır'a, uyacak ama hiç istemediğin bir şey.
+Every round has one Focus :: Her turun bir Focus'u var
+One player is the Lens and chooses what this round is about: a person, a place, an object, anything. Small and concrete works best. :: Bir oyuncu Lens olur ve turun konusunu seçer: bir kişi, bir yer, bir eşya, ne isterse. Küçük ve somut bir konu en iyisidir.
+Everything that is added in this round has to do with it. The Lens starts, and also has the last word. :: Bu turda eklenen her şey bu konuyla ilgili olur. İlk sıra da son söz de Lens'indir.
+You choose what this round is about: a person, a place, an object, anything. Small and concrete works best. :: Turun konusunu sen seçersin: bir kişi, bir yer, bir eşya, ne istersen. Küçük ve somut bir konu en iyisidir.
+Everything you add in this round has to do with it. :: Bu turda eklediğin her şey bu konuyla ilgili olur.
+On your turn you make one thing :: Sıran gelince tek bir şey eklersin
+A Period, an Event or a Scene. Click the cards to see the difference. :: Bir Period, bir Event ya da bir Scene. Farkını görmek için kartlara tıkla.
+Whoever has the Lens may make two things, if one sits inside the other. :: Lens iki şey ekleyebilir, yeter ki biri öbürünün içinde olsun.
+On the first and the last turn of a round you may make two things, if one sits inside the other. :: Turun ilk ve son sırasında iki şey ekleyebilirsin, yeter ki biri öbürünün içinde olsun.
+Decide alone, and say how it ends :: Tek başına karar ver, nasıl bittiğini de söyle
+Always say how it ends :: Nasıl bittiğini hep söyle
+When it is your turn, nobody gives you ideas and you do not ask for any. The others may only ask what you mean. :: Sıra sendeyken kimse sana fikir vermez, sen de istemezsin. Diğerleri yalnızca ne demek istediğini sorabilir.
+You may invent anything and destroy anything, even what others made. It only must not contradict what is already known. :: Her şeyi uydurabilir, başkasının eklediğini bile yıkabilirsin. Yalnızca bilinenlerle çelişmemesi gerekir.
+You may invent anything and destroy anything. It only must not contradict what is already known. :: Her şeyi uydurabilir, her şeyi yıkabilirsin. Yalnızca bilinenlerle çelişmemesi gerekir.
+A destroyed city is never lost: you can always go back to the time before. :: Yıkılan bir şehir kaybolmaz: istediğin an öncesine dönebilirsin.
+Scenes are played :: Scene'ler oynanır
+Everybody takes a character and speaks for them. You shape the world through what your character notices. The Scene is over as soon as its Question is answered. :: Herkes bir karakter seçer ve onun ağzından konuşur. Dünyayı, karakterinin fark ettikleriyle kurarsın. Scene'in sorusu yanıtlanınca Scene biter.
+If you like another idea better, you can Push it. And if you do not want to play a Scene, you can simply tell what happens. :: Aklına daha iyi bir fikir gelirse Push yaparsın. Scene'i oynamak istemezsen ne olduğunu düz anlatman da yeter.
+You speak for all characters yourself. The Scene is over as soon as its Question is answered. :: Bütün karakterlerin ağzından sen konuşursun. Scene'in sorusu yanıtlanınca Scene biter.
+If you do not want to play a Scene, you can simply tell what happens. :: Scene'i oynamak istemezsen ne olduğunu düz anlatman da yeter.
+A Legacy, and on to the next round :: Bir Legacy, sonra yeni tur
+At the end of the round, one player picks something that should not be forgotten. Then the same player adds an Event or a told Scene about one of the Legacies. :: Turun sonunda bir oyuncu, unutulmasını istemediği bir şeyi Legacy olarak seçer. Sonra Legacy'lerden biri hakkında bir Event ya da anlatılan bir Scene ekler.
+The next player becomes the Lens and it starts again. There is no winner and no fixed end. You stop when you like. :: Sıradaki oyuncu Lens olur ve her şey yeniden başlar. Kazanan yok, belirli bir bitiş de yok. İstediğiniz zaman bırakırsınız.
+At the end of the round you pick something that should not be forgotten. Then you add an Event or a told Scene about one of your Legacies. :: Turun sonunda, unutulmasını istemediğin bir şeyi Legacy olarak seçersin. Sonra Legacy'lerinden biri hakkında bir Event ya da anlatılan bir Scene eklersin.
+After that a new round starts. There is no winner and no fixed end. You stop when you like. :: Ardından yeni tur başlar. Kazanan yok, belirli bir bitiş de yok. İstediğin zaman bırakırsın.
+How to play :: Nasıl oynanır
+That is all you need :: Bilmen gerekenler bu kadar
+While you play, the site tells you whose turn it is and what comes next, and it reminds you of the rules. You find this tutorial again in the rules booklet at the top right. :: Oynarken site sana sıranın kimde olduğunu ve ne yapılacağını söyler, kuralları da hatırlatır. Bu Tutorial'ı sağ üstteki kural kitapçığında yeniden bulursun.
+Would you like a quick look around the site as well? :: Siteyi de kısaca gezmek ister misin?
+Step {0} of {1} :: Adım {0} / {1}
+Step {0} :: Adım {0}
+Show me around :: Siteyi gezdir
+Show me around the site :: Siteyi gezdir
+Go over how to play before you start? :: Başlamadan önce nasıl oynandığına bakalım mı?
+Start the tutorial :: Tutorial'ı başlat
+Always skip :: Her zaman atla
+Learn the game :: Oyunu öğren
+Eight short steps with example cards, then a look around the site if you like. :: Örnek kartlarla sekiz kısa adım, istersen ardından bir site turu.
+Always skip the tutorial at new tables :: Yeni masalarda Tutorial'ı her zaman atla
+In the tutorial :: Tutorial'da
+Ada :: Ada
+Kerem :: Kerem
+A city of lanterns drives back the night, then loses its light :: Fenerler şehri geceyi geri püskürtür, sonra ışığını kaybeder
+The first lantern is lit :: İlk fener yanar
+The night around the city is alive and hungry. One lantern holds it off, and people gather in its light. :: Şehrin çevresindeki gece canlı ve aç. Tek bir fener onu uzak tutar, insanlar ışığında toplanır.
+The guild sells light by the hour :: Lonca ışığı saatle satar
+Lanterns burn in every street, but only for those who can pay. The poor quarters learn to live with the dark. :: Her sokakta fener yanar, ama yalnızca parası olana. Yoksul mahalleler karanlıkla yaşamayı öğrenir.
+The last lantern goes out :: Son fener söner
+The walls stand empty. Nobody remembers who was meant to keep the flame. :: Surlar bomboş kalır. Alevi kimin koruması gerektiğini hatırlayan yoktur.
+The keepers swear never to let the flame die :: Bekçiler alevi söndürmeyeceklerine ant içer
+Mirel breaks her lantern in front of the guild :: Mirel fenerini loncanın önünde kırar
+She was the best lantern maker of the city. The whole street goes dark that night, and nobody is taken. :: Şehrin en iyi fener ustasıydı. O gece bütün sokak karanlıkta kalır ama kimse kaybolmaz.
+People find out that the dark does not always bite. :: İnsanlar karanlığın her zaman ısırmadığını öğrenir.
+A child finds a lantern with a name on it :: Bir çocuk, üstünde isim yazan bir fener bulur
+Why did Mirel break her own lantern? :: Mirel neden kendi fenerini kırdı?
+She had seen what the flame was fed with. :: Alevin neyle beslendiğini görmüştü.
+The night is alive :: Gecenin canlı olması
+Lanterns with names :: İsmi olan fenerler
+Chosen heroes :: Seçilmiş kahramanlar
+Guns :: Ateşli silahlar
+Mirel, the lantern maker :: Fener ustası Mirel
+The oath of the keepers :: Bekçilerin andı
+Mirel's broken lantern :: Mirel'in kırık feneri
+Mirel :: Mirel
+Lantern maker :: Fener ustası
+She gave every lantern a name. :: Her fenerine bir isim verirdi.
+The Lantern Guild :: Fener Loncası
+It keeps the flame, and the price of it. :: Alevi de fiyatını da o belirler.
+The lantern city :: Fenerler şehri
+Its walls end where the light ends. :: Surları ışığın bittiği yerde biter.
+Its glass still hums at night. :: Camı geceleri hâlâ mırıldanır.
+Three ways to look at the history :: Tarihe bakmanın üç yolu
+Canvas is the table with the cards. Timeline puts everything in rows. Worldbuilding holds the people, places and things. On the Canvas you also choose how close you look: whole ages, all cards, or one Scene on the Stage. :: Canvas, kartların durduğu masadır. Timeline her şeyi satırlara dizer. Worldbuilding kişileri, yerleri ve eşyaları tutar. Canvas'ta ne kadar yakından baktığını da seçersin: Eras yalnızca çağları, Chronicle bütün kartları, Stage tek bir Scene'i gösterir.
+Click a card to read it :: Okumak için karta tıkla
+Here is everything about the card: what happens, why it is Light or Dark, and who and what is in it. The pencil changes it. On a Period you also find the button that turns it into a new game. :: Kartla ilgili her şey burada: ne olduğu, neden Light ya da Dark olduğu, içinde kimlerin geçtiği. Kalemle düzenlersin. Bir Period'a tıklarsan ondan yeni oyun açan düğmeyi de burada bulursun.
+The Compass :: Compass
+The Palette, the Legacies and all earlier Focuses. Click a Focus or a Legacy, and only its cards stay lit. That is what you see here. :: Palette, Legacy'ler ve geçmiş Focus'lar burada. Bir Focus'a ya da Legacy'ye tıklarsan yalnızca onun kartları parlak kalır. Şu an gördüğün de bu.
+Whose turn is it? :: Sıra kimde?
+The small bar tells what comes next and has the button for it. Below it sit the players. Click the turn order to see the whole round. :: Küçük çubuk şimdi ne yapılacağını söyler, düğmesi de yanındadır. Altında oyuncular durur. Sıra düzenine tıklarsan bütün turu görürsün.
+Your tools :: Araçların
+New cards start here. The others are for drawing, arrows, texts and notes. A note is only yours until you show it to the table. :: Yeni kartlar buradan başlar. Diğerleri çizim, ok, yazı ve not içindir. Notunu masaya göstermediğin sürece yalnızca sen görürsün.
+Writing a card :: Kart yazmak
+You write it down here, and the others see it only when you add it. The small icon next to the X opens a wide page, where you can drag the card to its place. :: Kartı burada yazarsın, diğerleri ancak ekleyince görür. X'in yanındaki küçük simge geniş bir pencere açar, orada kartı sürükleyip yerine koyabilirsin.
+You write it down here, and the others see it only when you add it. :: Kartı burada yazarsın, diğerleri ancak ekleyince görür.
+The same cards in three rows: Periods, Events and Scenes. Good for finding your way in a long history. :: Aynı kartlar üç satırda: Period, Event ve Scene. Uzun bir tarihte yolunu bulmak için iyidir.
+Everybody writes these pages, also between sessions. When a name from here stands on a card, the two are linked on their own. :: Bu sayfaları herkes yazar, oturum kapalıyken de. Buradaki bir isim bir kartta geçerse ikisi kendiliğinden bağlanır.
+Everything else :: Geri kalan her şey
+The notebook, the latest changes, the search, the export, the rules booklet, the theme and your settings. The tutorial and this tour are in the rules booklet. :: Defter, son değişiklikler, arama, dışa aktarma, kural kitapçığı, tema ve ayarların. Tutorial'ı ve bu turu kural kitapçığında yeniden açabilirsin.
+Behind this button: the notebook, the latest changes, the search, the export, the rules booklet and your settings. The tutorial and this tour are in the rules booklet. :: Bu düğmenin arkasında: defter, son değişiklikler, arama, dışa aktarma, kural kitapçığı ve ayarların. Tutorial'ı ve bu turu kural kitapçığında yeniden açabilirsin.
+A look around the site :: Site turu
+End the tour :: Turu bitir
 `;
 export default Object.fromEntries(LINES.split('\n').filter(l => l.includes(' :: ')).map(l => l.split(' :: ')));

@@ -73,7 +73,7 @@ export function useMorph(ref, key) {
   const was = useRef(null), k = useRef(key);
   useLayoutEffect(() => {
     const el = ref.current, old = was.current; if (!el) return; const b = el.getBoundingClientRect();
-    if (k.current !== key && old && !calm() && !small()) {
+    if (k.current !== key && old?.copy && !calm() && !small()) {
       el.getAnimations().forEach(a => a.cancel()); const p = el.offsetParent.getBoundingClientRect(), f = r => ({ left: r.left - p.left + 'px', top: r.top - p.top + 'px', width: r.width + 'px', height: r.height + 'px', maxHeight: 'none', overflow: 'hidden' });
       const w = [...el.children].map(c => c.offsetWidth); // measured before anything moves, so that no line ever breaks on the way
       el.animate([f(old.box), f(b)], { duration: 380, easing: EASE }); [...el.children].forEach((c, i) => { c.style.width = w[i] + 'px'; const a = c.animate([{ opacity: 0 }, { opacity: 0, offset: 0.25 }, { opacity: 1 }], { duration: 380, easing: 'ease-out' }); a.onfinish = a.oncancel = () => (c.style.width = ''); });
